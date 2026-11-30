@@ -61,7 +61,7 @@
 ### Adımlar
 
 ```bash
-git clone https://github.com/<kullanici>/yumurta-kafa-video-panel.git
+git clone https://github.com/tugayozayasan/yumurta-kafa-video-panel.git
 cd yumurta-kafa-video-panel
 npm run setup
 npm start
