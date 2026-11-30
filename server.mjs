@@ -152,8 +152,8 @@ PLAN.md içeriği (kısa ve net, toplam 1500 kelimeyi geçme):
 function voiceLine(job, d) {
   const v = job.voice || {};
   if (v.source === 'file') return `SESLENDİRME: Kullanıcı kendi ses dosyasını yükledi: ${path.join(d, 'voice', v.name || '')}. Yeni ses ÜRETME; bu dosyayı kullan (gerekirse boşluk kes, tempo ayarla, kelime zamanlarını çıkar).`;
-  if (v.source === 'elevenlabs' && elevenKey()) return `SESLENDİRME: ElevenLabs API ile üret (tarayıcı KULLANMA): anahtar ${path.join(ROOT, '.env')} içindeki ELEVENLABS_API_KEY (ekrana yazdırma). Ses: "${v.name || config().voiceName || 'kullanıcının sesi'}" — voice_id'yi /v1/voices listesinden adla bul. MP3'ü iş klasörüne kaydet.`;
-  if (v.source === 'elevenlabs') return `SESLENDİRME: ElevenLabs'te, kullanıcının kendi Chrome'unda (Claude in Chrome) "${v.name || config().voiceName || 'kullanıcının seçtiği ses'}" sesiyle üret. Metni UTF-8 olarak yapıştır (Türkçe harfler bozulmasın), üretilen MP3'ü indir ve iş klasörüne kopyala.`;
+  if (v.source === 'elevenlabs' && v.method !== 'chrome' && elevenKey()) return `SESLENDİRME: ElevenLabs API ile üret (tarayıcı KULLANMA): anahtar ${path.join(ROOT, '.env')} içindeki ELEVENLABS_API_KEY (ekrana yazdırma). Ses: "${v.name || config().voiceName || 'kullanıcının sesi'}" — voice_id'yi /v1/voices listesinden adla bul. MP3'ü iş klasörüne kaydet.`;
+  if (v.source === 'elevenlabs') return `${v.method !== 'chrome' ? '(API anahtarı yok; Chrome yoluna düşüldü.) ' : ''}SESLENDİRME: ElevenLabs'te, kullanıcının kendi Chrome'unda (Claude in Chrome) "${v.name || config().voiceName || 'kullanıcının seçtiği ses'}" sesiyle üret. Metni UTF-8 olarak yapıştır (Türkçe harfler bozulmasın), üretilen MP3'ü indir ve iş klasörüne kopyala.`;
   return 'SESLENDİRME: Skill\'in önerdiği yolu kullan; kullanıcı belirli bir ses seçmedi.';
 }
 function videoPrompt(job, d) {
@@ -251,7 +251,7 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, {
         claude: !!findClaude(), chrome: !!B.findChrome(), browserOpen: B.isOpen(), ffmpeg: !!findFfmpeg(),
         skill: fs.existsSync(path.join(skillPath(), 'SKILL.md')), skillPath: skillPath(), platform: process.platform,
-        config: { ...cfg }, langs: LANGS, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, v]) => [k, v.name])),
+        elevenKey: elevenKey(), config: { ...cfg }, langs: LANGS, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, v]) => [k, v.name])),
         models: { choices: MODEL_CHOICES, agentModels: AGENT_MODELS, presets: PRESETS, tasks: routingTable(cfg) },
       });
     }
@@ -262,6 +262,15 @@ const server = http.createServer(async (req, res) => {
       if (patch.routing) c.routing = { ...config().routing, ...patch.routing };
       writeJson(CONFIG, c); writeAgents(ROOT, config().routing);
       return send(res, 200, config());
+    }
+    if (p === '/api/elevenlabs/key' && req.method === 'POST') {
+      const { key } = await json(req); const k = String(key || '').trim();
+      if (k && !/^[\w-]{20,100}$/.test(k)) return send(res, 400, { error: 'Geçersiz anahtar biçimi' });
+      const ef = path.join(ROOT, '.env'); let txt = fs.existsSync(ef) ? fs.readFileSync(ef, 'utf8') : '';
+      txt = txt.split('\n').filter(l => !/^\s*ELEVENLABS_API_KEY\s*=/.test(l)).join('\n').replace(/\n*$/, '\n');
+      if (k) txt += `ELEVENLABS_API_KEY=${k}\n`;
+      fs.writeFileSync(ef, txt, { mode: 0o600 }); process.env.ELEVENLABS_API_KEY = k;
+      return send(res, 200, { elevenKey: !!k });
     }
     if (p === '/api/claude/login' && req.method === 'POST') {
       const r = await openClaudeTerminal({ cwd: ROOT, promptFile: null, title: 'Claude Code — giriş' });
@@ -337,7 +346,7 @@ const server = http.createServer(async (req, res) => {
         duration: Math.min(65, Math.max(30, Number(inp.duration) || 45)), createdAt: new Date().toISOString(),
         style: getStyle(String(inp.style || ''), skillOverride()) ? String(inp.style) : 'yumurta-kafa',
         format: (getStyle(String(inp.style || ''), skillOverride()) || {}).format || '9:16',
-        voice: { source: ['elevenlabs', 'file', 'auto'].includes(inp.voice?.source) ? inp.voice.source : 'auto', name: String(inp.voice?.name || '').slice(0, 80) },
+        voice: { source: ['elevenlabs', 'file', 'auto'].includes(inp.voice?.source) ? inp.voice.source : 'auto', name: String(inp.voice?.name || '').slice(0, 80), method: inp.voice?.method === 'chrome' ? 'chrome' : 'api' },
       };
       writeJson(path.join(jobDir(id), 'job.json'), job);
       fs.mkdirSync(path.join(jobDir(id), 'out'), { recursive: true });

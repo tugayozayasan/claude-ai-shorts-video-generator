@@ -345,7 +345,7 @@ Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. T
 - **Skill folder.**
 - **Chrome access.**
 
-**Voice-over per video.** In **New video** pick where the voice comes from: *ElevenLabs (Chrome)* with a voice name (Claude generates it in your own signed-in Chrome), *Upload an audio file* (Claude uses your recording and only times it), or *Let Claude pick*.
+**Voice-over per video.** In **New video** pick where the voice comes from: *ElevenLabs* with a voice name, through the API (needs a key in Settings, lowest usage) or in your own signed-in Chrome; **Clone a voice** opens ElevenLabs Voice Lab in your Chrome so you can clone your own voice, *Upload an audio file* (Claude uses your recording and only times it), or *Let Claude pick*.
 
 **`.env`** (all optional):
 
