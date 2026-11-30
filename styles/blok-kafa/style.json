@@ -1,0 +1,36 @@
+{
+  "id": "blok-kafa",
+  "name": {
+    "en": "Block-head",
+    "tr": "Blok kafa"
+  },
+  "description": {
+    "en": "Voxel characters with cube heads and 8×8 pixel faces in a block world (grass, planks, cube trees, square sun), dark box outlines, a moving camera and one-word captions. 30–65 s vertical stories.",
+    "tr": "Blok dünyada (çimen, tahta, küp ağaçlar, kare güneş) küp kafalı, 8×8 piksel yüzlü voksel karakterler; koyu kutu çizgileri, hiç durmayan kamera ve tek kelimelik altyazılar. 30–65 sn dikey hikâyeler."
+  },
+  "skill": "blok-kafa-stili",
+  "repo": "https://github.com/thuann-vn/claude-3d-animated-shorts.git",
+  "preview": {
+    "image": "poster.jpg",
+    "video": "preview.mp4"
+  },
+  "tags": [
+    "3D",
+    "voxel",
+    "story"
+  ],
+  "requires": [
+    "engine/blocky.js",
+    "engine/node_modules",
+    "engine/assets/rigs/Xbot.glb"
+  ],
+  "order": 4,
+  "prompt": "Read SKILL.md first, section 'Blok kafa (voxel) mode'. Build the cast with SR.build({ blocky: true, … }) and sets from engine/blok.js; review blok.html?lineup=1 before rendering.",
+  "overlay": "overlay",
+  "postInstall": "bash scripts/fetch-blok-assets.sh",
+  "format": "9:16",
+  "duration": [
+    30,
+    65
+  ]
+}

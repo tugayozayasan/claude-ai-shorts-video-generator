@@ -8,7 +8,7 @@
 
 ### Turn a story into a vertical YouTube Shorts, Instagram Reels and TikTok video, with SEO captions, hashtags and a cover image, then post it
 
-Choose a style: egg-head, silhouette or 3D cartoon (or add your own). The tool runs **in your browser on localhost (web UI)** or **in the terminal (CLI)**, and the AI work is done by **Claude Code**.
+Choose a style: egg-head, silhouette, 3D cartoon or block-head (or add your own). The tool runs **in your browser on localhost (web UI)** or **in the terminal (CLI)**, and the AI work is done by **Claude Code**.
 
 [Features](#-features) · [Quick start](#-quick-start--no-tech-skills-needed) · [Styles](#-styles) · [Install](#-install) · [Connect Claude](#-connect-claude-required) · [Web UI](#️-web-ui) · [Terminal (CLI)](#️-terminal-cli) · [Models](#-leader-model--low-usage) · [FAQ](#-faq)
 
@@ -108,6 +108,7 @@ Every video is made in a **style**. Pick one on the **New video** page; the ▶ 
 | <img src="styles/yumurta-kafa/poster.jpg" width="90"> | 🥚 **Egg-head**: flat white egg-head characters in a saturated 3D world, one-word captions | 9:16 | [kodlaciz/yumurta-stili](https://github.com/kodlaciz/yumurta-stili) | [▶ video](styles/yumurta-kafa/preview.mp4) |
 | <img src="styles/siluet/poster.jpg" width="90"> | 🌙 **Silhouette**: cinematic "What If" films with black stickmen, a warm rim light and a letterbox | 16:9 | [kodlaciz/siluet-stili](https://github.com/kodlaciz/siluet-stili) | ▶ in the panel (the skill's sample) |
 | <img src="styles/blok/poster.jpg" width="90"> | 🧊 **3D Cartoon**: rigged 3D cartoon people in lit 3D sets, word-by-word captions | 9:16 | [thuann-vn/claude-3d-animated-shorts](https://github.com/thuann-vn/claude-3d-animated-shorts) | — |
+| <img src="styles/blok-kafa/poster.jpg" width="90"> | 🟫 **Block-head**: voxel people with cube heads and 8×8 pixel faces in a block world, one-word captions | 9:16 | [thuann-vn/claude-3d-animated-shorts](https://github.com/thuann-vn/claude-3d-animated-shorts) + this repo's `styles/blok-kafa/overlay` | [▶ video](styles/blok-kafa/preview.mp4) |
 
 **Adding a style.** A style is a Claude Code **skill**, a folder with a `SKILL.md` that teaches Claude how to make that look. Add one with **New video → Add style** in the panel: give a name, the skill (a folder name in `~/.claude/skills`, an absolute path, or a git repo for one-click install), a sample image and an optional sample video.
 

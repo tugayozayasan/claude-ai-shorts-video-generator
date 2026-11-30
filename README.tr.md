@@ -8,7 +8,7 @@
 
 ### Hikâyeni YouTube Shorts, Instagram Reels ve TikTok için dikey videoya dönüştür; SEO açıklama, hashtag ve kapakla birlikte paylaş
 
-Stilini seç: yumurta kafa, silüet ya da 3B karikatür (ya da kendi stilini ekle). Panel **tarayıcıda (localhost arayüzü)** ya da **terminalde (konsol/CLI)** çalışır; yapay zekâ işini **Claude Code** yapar.
+Stilini seç: yumurta kafa, silüet, 3B karikatür ya da blok kafa (ya da kendi stilini ekle). Panel **tarayıcıda (localhost arayüzü)** ya da **terminalde (konsol/CLI)** çalışır; yapay zekâ işini **Claude Code** yapar.
 
 [Özellikler](#-özellikler) · [Hızlı başlangıç](#-hızlı-başlangıç--teknik-bilgi-gerekmez) · [Stiller](#-stiller) · [Kurulum](#-kurulum-elle) · [Claude bağlantısı](#-claude-bağlantısı-zorunlu) · [Arayüz](#️-arayüzle-kullanım) · [Konsol](#️-konsoldan-kullanım) · [Modeller](#-lider-model-ve-düşük-kullanım) · [SSS](#-sık-sorulanlar)
 
@@ -108,6 +108,7 @@ Her video bir **stilde** üretilir. Stili **Yeni video** sayfasında seçersin; 
 | <img src="styles/yumurta-kafa/poster.jpg" width="90"> | 🥚 **Yumurta kafa**: doygun 3B dünyada düz beyaz yumurta kafalı karakterler, tek kelimelik altyazılar | 9:16 | [kodlaciz/yumurta-stili](https://github.com/kodlaciz/yumurta-stili) | [▶ video](styles/yumurta-kafa/preview.mp4) |
 | <img src="styles/siluet/poster.jpg" width="90"> | 🌙 **Silüet**: siyah çöp adamlar, sıcak kenar ışığı ve sinema bantlarıyla sinematik "Ya … olsaydı?" filmleri | 16:9 | [kodlaciz/siluet-stili](https://github.com/kodlaciz/siluet-stili) | panelde ▶ (skill'in örneği) |
 | <img src="styles/blok/poster.jpg" width="90"> | 🧊 **3B karikatür**: ışıklı 3B setlerde riglenmiş 3B karikatür insanlar, kelime kelime altyazı | 9:16 | [thuann-vn/claude-3d-animated-shorts](https://github.com/thuann-vn/claude-3d-animated-shorts) | — |
+| <img src="styles/blok-kafa/poster.jpg" width="90"> | 🟫 **Blok kafa**: blok dünyada küp kafalı, 8×8 piksel yüzlü voksel insanlar, tek kelimelik altyazı | 9:16 | [thuann-vn/claude-3d-animated-shorts](https://github.com/thuann-vn/claude-3d-animated-shorts) + bu reponun `styles/blok-kafa/overlay` klasörü | [▶ video](styles/blok-kafa/preview.mp4) |
 
 **Stil ekleme.** Stil, Claude'a o görünüşü nasıl üreteceğini öğreten bir Claude Code **skill**'idir: içinde `SKILL.md` bulunan bir klasör. Panelde **Yeni video → Stil ekle** ile eklersin. Bir ad, skill (`~/.claude/skills` altındaki klasör adı, tam yol ya da tek tıkla kurulum için bir git reposu), örnek bir görsel ve istersen örnek bir video verirsin.
 
