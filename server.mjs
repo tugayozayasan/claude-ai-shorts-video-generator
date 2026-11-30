@@ -36,7 +36,7 @@ function loadDotEnv(f) {
 // ---------------- ayarlar ----------------
 const DEFAULTS = {
   chromeConsent: false, cta: '', houseRules: '', skillPath: '', chromeMode: 'own', claudeChrome: true, voiceSource: 'elevenlabs', voiceName: '',
-  leaderModel: 'opus', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
+  leaderModel: 'claude-sonnet-5', planner: 'opus', effort: 'medium', preset: 'tasarruf', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
 };
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
@@ -129,9 +129,30 @@ function allUsage() {
 }
 
 // ---------------- Claude video istemi ----------------
+function planLine(d) {
+  const f = path.join(d, 'PLAN.md');
+  return fs.existsSync(f) ? `\nPLAN HAZIR: ${f} (planlayıcı model yazdı: senaryo, çekim listesi, ajan brifleri, kabul ölçütleri). Senaryoyu ve kararları değiştirme; planı uygula, brifleri ajanlara aynen ver. SCRIPT.md yoksa PLAN.md'deki senaryodan oluştur.` : '';
+}
+const elevenKey = () => !!(process.env.ELEVENLABS_API_KEY || '').trim();
+function planPrompt(job, d) {
+  const style = getStyle(job.style || 'yumurta-kafa', skillOverride()), SKILL = jobSkill(job), cfg = config();
+  return `Sen bir kısa video projesinin PLANLAYICISISIN. Tek görevin: ${path.join(d, 'PLAN.md')} dosyasını yazmak. Kod yazma, render alma, tarayıcı açma.
+Stil: ${style?.name?.en || job.style}. Skill: ${SKILL}. Önce ${path.join(SKILL, 'SKILL.md')} oku; gerekirse yalnızca ilgili bölümleri grep ile al.
+İş tanımı: ${path.join(d, 'job.json')}
+Konu: ${job.topic}
+Süre: ${job.duration} sn. Format: ${job.format || style?.format || '9:16'}. Diller: ${job.videoLangs.join(', ')}. Notlar: ${job.notes || '—'}
+${cfg.houseRules ? `Sabit kurallar:\n${cfg.houseRules}\n` : ''}
+PLAN.md içeriği (kısa ve net, toplam 1500 kelimeyi geçme):
+1. Senaryo: her dil için seslendirme metni (süreye uygun kelime sayısı) + kanca + kapanış.
+2. Çekim listesi: sahne no, süre, set, karakterler, kamera hareketi, ışık, SFX.
+3. Ajan brifleri: sahne-kurucu, ses-iscisi, kare-kontrol (ve gerekirse arastirmaci) için ayrı ayrı, kendi başına anlaşılır brif: amaç, dosya yolları, skill'den uyulacak kurallar, çıktı, kabul ölçütü, yapılmayacaklar.
+4. Kapak: en güçlü an (sahne no + saniye) ve kapak başlığı (en çok 4 kelime).
+5. Riskler: bu stilde sık yapılan 3 hata ve nasıl önleneceği.`;
+}
 function voiceLine(job, d) {
   const v = job.voice || {};
   if (v.source === 'file') return `SESLENDİRME: Kullanıcı kendi ses dosyasını yükledi: ${path.join(d, 'voice', v.name || '')}. Yeni ses ÜRETME; bu dosyayı kullan (gerekirse boşluk kes, tempo ayarla, kelime zamanlarını çıkar).`;
+  if (v.source === 'elevenlabs' && elevenKey()) return `SESLENDİRME: ElevenLabs API ile üret (tarayıcı KULLANMA): anahtar ${path.join(ROOT, '.env')} içindeki ELEVENLABS_API_KEY (ekrana yazdırma). Ses: "${v.name || config().voiceName || 'kullanıcının sesi'}" — voice_id'yi /v1/voices listesinden adla bul. MP3'ü iş klasörüne kaydet.`;
   if (v.source === 'elevenlabs') return `SESLENDİRME: ElevenLabs'te, kullanıcının kendi Chrome'unda (Claude in Chrome) "${v.name || config().voiceName || 'kullanıcının seçtiği ses'}" sesiyle üret. Metni UTF-8 olarak yapıştır (Türkçe harfler bozulmasın), üretilen MP3'ü indir ve iş klasörüne kopyala.`;
   return 'SESLENDİRME: Skill\'in önerdiği yolu kullan; kullanıcı belirli bir ses seçmedi.';
 }
@@ -153,6 +174,17 @@ Video dilleri: ${job.videoLangs.map(l => `${l} (${LANGS[l]})`).join(', ')} — h
 Format: ${job.format || style?.format || '9:16'} (${(job.format || style?.format) === '16:9' ? '1920x1080 yatay' : '1080x1920 dikey'}). Hedef süre: ${job.duration} sn. Ek notlar: ${job.notes || '—'}
 ${cfg.houseRules ? `\nKULLANICININ SABİT KURALLARI:\n${cfg.houseRules}\n` : ''}
 ${leaderInstructions(cfg)}
+
+KULLANIM BÜTÇESİ (zorunlu; hedef: bir video, haftalık kotanın %3-5'i):
+- Bağlam şişirme: her turda tüm konuşma yeniden okunur. Kısa tut.
+- SKILL.md'yi bir kez oku. Diğer belgeleri bütün okuma; grep/sed ile yalnızca gereken bölümü al.
+- Komut çıktılarını kısalt: \`2>&1 | tail -15\`. Render/ffmpeg loglarını ekrana dökme; uzun işleri arka planda çalıştır, bitmeden tekrar tekrar bakma.
+- Görsel kontrol: kendin tek tek kare AÇMA. Kontak sayfaları en çok 1280 px genişlik, JPEG kalite 70. Ayrıntılı kare taramasını kare-kontrol ajanı yapar ve sana en çok 10 satır rapor verir; sen yalnızca o raporu ve gerekirse TEK bir kontak sayfasını görürsün.
+- En çok 2 düzeltme turu (v1 → v2 → final). Küçük kusurlar için yeni tur açma.
+- Ajanlardan raporu en çok 150 kelime iste; kod/çıktı dökümü isteme, dosya yolu iste.
+- Tarayıcı ekran görüntüsü çok pahalıdır: Chrome'da screenshot yerine find / get_page_text / read_page kullan; screenshot yalnızca takılınca.
+- Aynı dosyayı iki kez okuma; değiştirdiğin dosyayı doğrulamak için baştan okuma.
+${planLine(d)}
 
 ${helperSkillsPrompt(SKILL)}
 
@@ -361,7 +393,20 @@ const server = http.createServer(async (req, res) => {
         u.sessions.push({ id: sessionId, cwd: ROOT, leader: cfg.leaderModel, at: new Date().toISOString() }); writeJson(path.join(d, 'usage.json'), u);
         writeJson(path.join(d, 'status.json'), { stage: 'basladi', percent: 2, message: `Claude Code başlatıldı (lider: ${cfg.leaderModel}).`, log: [], tasks: [] });
         const { launch } = await json(req);
-        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [jobSkill(job), d, ...helperSkillDirs(jobSkill(job))], sessionId, promptFile: pf, chrome: cfg.claudeChrome !== false };
+        if (cfg.planner && !fs.existsSync(path.join(d, 'PLAN.md')) && launch !== false) {
+          writeJson(path.join(d, 'status.json'), { stage: 'senaryo', percent: 3, message: `Planlayıcı (${cfg.planner}) senaryo ve brifleri yazıyor; ardından ${cfg.leaderModel} uygular.`, log: [], tasks: [{ task: 'Plan + senaryo + brifler', agent: 'planlayici', model: cfg.planner, at: new Date().toISOString() }] });
+          runClaude(planPrompt(job, d), { cwd: d, model: cfg.planner, fallback: 'sonnet', tools: 'Read,Glob,Grep,Write', addDirs: [jobSkill(job), d], effort: 'high', timeoutMs: 20 * 60_000 })
+            .then(async out => {
+              const uu = readJson(path.join(d, 'usage.json'), { headless: {}, sessions: [] });
+              addHeadlessUsage(uu.headless, out, 'planlayici: plan + senaryo'); writeJson(path.join(d, 'usage.json'), uu);
+              if (!fs.existsSync(path.join(d, 'PLAN.md'))) fs.writeFileSync(path.join(d, 'PLAN.md'), String(out.result || ''));
+              const p2 = videoPrompt(job, d); fs.writeFileSync(pf, p2);
+              await openClaudeTerminal({ cwd: ROOT, model: cfg.leaderModel, effort: cfg.effort, addDirs: [jobSkill(job), d, ...helperSkillDirs(jobSkill(job))], sessionId, promptFile: pf, chrome: cfg.claudeChrome !== false, title: `Video: ${job.title}` });
+            })
+            .catch(e => writeJson(path.join(d, 'status.json'), { stage: 'hata', percent: 0, message: `Planlayıcı hatası: ${e.message.slice(0, 300)}`, log: [], tasks: [] }));
+          return send(res, 200, { prompt, planning: true });
+        }
+        const run = { cwd: ROOT, model: cfg.leaderModel, effort: cfg.effort, addDirs: [jobSkill(job), d, ...helperSkillDirs(jobSkill(job))], sessionId, promptFile: pf, chrome: cfg.claudeChrome !== false };
         if (launch === false) return send(res, 200, { prompt, ...run });   // konsol modu: CLI kendi terminalinde çalıştırır
         const r = await openClaudeTerminal({ ...run, title: `Video: ${job.title}` });
         return send(res, 200, { prompt, ...r });

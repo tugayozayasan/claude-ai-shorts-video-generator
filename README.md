@@ -306,6 +306,9 @@ Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. T
 
 ## 👑 Leader model & low usage
 
+
+**Saver preset (default).** Opus writes only `PLAN.md` (script, shot list, a brief for every agent, acceptance checks) in one short headless run. Then Sonnet 5 carries out the plan at medium effort, with Haiku 5.5 helpers. The prompt also enforces a usage budget: short command output, no frame-by-frame viewing by the leader, at most two fix rounds, short agent reports, and no browser screenshots. If `ELEVENLABS_API_KEY` is in `.env`, the voice-over uses the API instead of the browser. The target is about 3–5% of a weekly quota per video.
+
 - **Leader:** the default is the `opus` alias, which always means the newest Opus. Today that is Opus 5.5; when Opus 5.6 comes out it is used with no change on your side.
 - The leader plans, writes the script, makes the final decisions and does the final quality check. Routine work goes to sub-agents in `.claude/agents/`.
 - You can pick any of 18 models for the leader and for each task: Opus 5.6 / 5.5 / 5 / 4.8 / 4.7 / 4.6, Fable 5.2 / 5.1 / 5 (extra credit), Sonnet 5.5 / 5 / 4.6, Haiku 5.5 / 4.5, and each family's "newest" alias. You can also type any other model id.

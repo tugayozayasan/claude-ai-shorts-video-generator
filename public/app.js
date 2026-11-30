@@ -361,7 +361,7 @@ function renderNext() {
   el.dataset.sig = html; el.innerHTML = html; paint(el);
   $$('[data-nx]', el).forEach(b => b.onclick = async () => {
     b.disabled = true;
-    try { const r = await api(`/api/jobs/${j.id}/video`, { method: 'POST', body: {} }); toast(r.manual ? r.command : t('terminalOpened2')); await refreshJob(); location.hash = `job=${j.id}&tab=video`; } catch (e) { toast(e.message); b.disabled = false; }
+    try { const r = await api(`/api/jobs/${j.id}/video`, { method: 'POST', body: {} }); toast(r.manual ? r.command : r.planning ? t('planningToast') : t('terminalOpened2')); await refreshJob(); location.hash = `job=${j.id}&tab=video`; } catch (e) { toast(e.message); b.disabled = false; }
   });
 }
 function renderTabs() {
@@ -623,7 +623,7 @@ async function renderModelsPage() {
   const gu = await api('/api/usage').catch(() => ({ models: [] }));
   const st = S.status, cfg = st.config, P = st.models.presets;
   const cost = n => '●'.repeat(n) + '<span style="opacity:.25">' + '●'.repeat(5 - n) + '</span>';
-  const presetCost = { ekonomik: 1, dengeli: 3, kalite: 5 };
+  const presetCost = { tasarruf: 1, ekonomik: 1, dengeli: 3, kalite: 5 };
   main(`<section class="hero compact"><h1>${esc(t('modelsTitle'))}</h1><p>${esc(t('modelsSub'))}</p></section>
     <section class="card"><div class="stack">
       <h3>${esc(t('presetTitle'))}</h3>
