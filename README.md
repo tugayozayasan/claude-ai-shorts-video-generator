@@ -114,6 +114,8 @@ Every video is made in a **style**. Pick one on the **New video** page; the ▶ 
 
 You can also add one by hand: create `styles/<id>/style.json`.
 
+**Skills already on your computer.** The panel scans `~/.claude/skills`. Any video skill with an `engine/` folder but no style yet shows up as a style automatically. The leader model is also told about the other installed video skills and their ready tools (Whisper word timings, pause trimming, captions, contact sheets, notifications), so it reuses them instead of writing new code. See **Settings → Video skills on this computer**.
+
 ```json
 {
   "name": { "en": "Paper cut", "tr": "Kâğıt kesik" },
@@ -317,13 +319,13 @@ Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. T
 | Agent | Balanced preset | Task |
 |---|---|---|
 | 👑 leader | opus | Plan, script, final decisions, final QA |
-| `arastirmaci` | sonnet | Fact checking, reference analysis |
-| `sahne-kurucu` | sonnet | Scene, lighting and camera code (story.js) |
-| `kare-kontrol` | sonnet | Frame-by-frame checks |
-| `seo-yazar` | sonnet | Captions and hashtags |
-| `cevirmen` | haiku | Voice-over translation |
-| `ses-iscisi` | claude-haiku-4-5 | Whisper timing, mixing, ffmpeg |
-| `durum-yazici` | claude-haiku-4-5 | Progress notes |
+| `arastirmaci` | claude-sonnet-5 | Fact checking, reference analysis |
+| `sahne-kurucu` | claude-sonnet-5 | Scene, lighting and camera code (story.js) |
+| `kare-kontrol` | claude-sonnet-5 | Frame-by-frame checks |
+| `seo-yazar` | claude-sonnet-5 | Captions and hashtags |
+| `cevirmen` | claude-haiku-5-5 | Voice-over translation |
+| `ses-iscisi` | claude-haiku-5-5 | Whisper timing, mixing, ffmpeg |
+| `durum-yazici` | claude-haiku-5-5 | Progress notes |
 
 **Usage tracking:** every video session starts with a known `--session-id`. The panel reads Claude Code's session logs (`~/.claude/projects/…`) and shows each model's share of tokens, with the tasks it did.
 
@@ -335,8 +337,12 @@ Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. T
 
 - **Default call to action:** added to every caption.
 - **House rules:** added to every video prompt.
+- **Default ElevenLabs voice:** the voice name used when a job picks *ElevenLabs (Chrome)*.
+- **Video skills on this computer:** read-only list of what the panel found.
 - **Skill folder.**
 - **Chrome access.**
+
+**Voice-over per video.** In **New video** pick where the voice comes from: *ElevenLabs (Chrome)* with a voice name (Claude generates it in your own signed-in Chrome), *Upload an audio file* (Claude uses your recording and only times it), or *Let Claude pick*.
 
 **`.env`** (all optional):
 

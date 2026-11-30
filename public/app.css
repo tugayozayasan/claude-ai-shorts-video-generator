@@ -423,3 +423,9 @@ dialog { overflow-x: hidden; } dialog input[type=file] { max-width: 100%; font-s
 .nx-txt b { font-size: 16px; }
 .nx-txt span { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 640px) { .nx-main { flex-wrap: wrap; } .nx-main .btn { width: 100%; } }
+
+/* seslendirme seçimi */
+.voice-box { margin-top: 16px; padding: 14px 16px; border: 1px solid var(--line2); border-radius: 14px; background: var(--field); display: flex; flex-direction: column; gap: 10px; }
+.voice-box .vlabel { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.voice-box input[type=text] { background: var(--card); }
+.voice-box p { margin: 0; }

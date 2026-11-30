@@ -219,7 +219,7 @@ function onSetupEvent(e) {
 // ---------------- yeni video ----------------
 function renderNew() {
   S.job = null; setNav('new');
-  const s = S.status, f = S.form ||= { style: 'yumurta-kafa', mode: 'topic', topic: '', ref: '', platforms: ['youtube', 'instagram', 'tiktok'], langs: getLang() === 'en' ? ['en', 'tr'] : [getLang(), 'en'].filter((v, i, a) => a.indexOf(v) === i), videoLangs: [getLang()], duration: 45, notes: '', cta: s.config.cta || '' };
+  const s = S.status, f = S.form ||= { voice: { source: s.config.voiceSource || 'elevenlabs', name: s.config.voiceName || '' }, style: 'yumurta-kafa', mode: 'topic', topic: '', ref: '', platforms: ['youtube', 'instagram', 'tiktok'], langs: getLang() === 'en' ? ['en', 'tr'] : [getLang(), 'en'].filter((v, i, a) => a.indexOf(v) === i), videoLangs: [getLang()], duration: 45, notes: '', cta: s.config.cta || '' };
   const modes = [['topic', 'wand', t('modeTopic')], ['link', 'link', t('modeLink')], ['repo', 'github', t('modeRepo')]];
   const plats = Object.fromEntries(Object.entries(s.platforms).map(([k, v]) => [k, `${pi(k)} ${esc(v)}`]));
   main(`
@@ -247,6 +247,11 @@ function renderNew() {
             ${multiSel('langs', 'globe', t('textLangsShort'), s.langs, f.langs, { search: true })}
             ${multiSel('platforms', 'share', t('platformsShort'), plats, f.platforms)}
           </div>
+          <div class="voice-box">
+            <div class="row" style="gap:12px"><span class="vlabel">${icon('mic')} ${esc(t('voiceSrc'))}</span>
+              <div class="seg" id="vsrc">${[['elevenlabs', t('vsEleven')], ['file', t('vsFile')], ['auto', t('vsAuto')]].map(([k, l]) => `<button type="button" data-vs="${k}" class="${f.voice.source === k ? 'on' : ''}">${esc(l)}</button>`).join('')}</div></div>
+            <div id="vsBody"></div>
+          </div>
           <label class="switch" style="margin-top:16px"><input type="checkbox" id="autoStart" ${f.autoStart !== false ? 'checked' : ''}><span class="tg"></span><span>${esc(t('autoStart'))} <span class="small muted">— ${esc(t('autoStartHint'))}</span></span></label>
           <details class="adv" ${f.mode === 'topic' && (f.ref || f.notes) ? 'open' : ''}><summary>${icon('gear')}${esc(t('adv'))}${icon('chev', 'chev')}</summary>
             <div class="adv-body">
@@ -266,6 +271,17 @@ function renderNew() {
     f.duration = Number($('[data-single="duration"]').dataset.value || f.duration);
   };
   bindMulti($('#main'), save); bindSingle($('#main'), save); bindStyleCards(f);
+  const vsBody = () => {
+    const v = f.voice, b = $('#vsBody');
+    b.innerHTML = v.source === 'elevenlabs' ? `<input type="text" id="vname" value="${esc(v.name)}" placeholder="${esc(t('vsNamePh'))}"><p class="small muted">${esc(t('vsElevenHint'))}</p>`
+      : v.source === 'file' ? `<label class="btn sm">${icon('upload')} ${esc(t('vsPick'))}<input type="file" id="vfile" accept="audio/*" hidden></label> <span class="small muted" id="vfname">${esc(f.voiceFile?.name || t('vsNoFile'))}</span><p class="small muted">${esc(t('vsFileHint'))}</p>`
+      : `<p class="small muted">${esc(t('vsAutoHint'))}</p>`;
+    paint(b);
+    $('#vname') && ($('#vname').oninput = e => { v.name = e.target.value; });
+    $('#vfile') && ($('#vfile').onchange = e => { f.voiceFile = e.target.files[0]; $('#vfname').textContent = f.voiceFile?.name || ''; });
+  };
+  $$('[data-vs]').forEach(x => x.onclick = () => { f.voice.source = x.dataset.vs; $$('[data-vs]').forEach(y => y.classList.toggle('on', y === x)); vsBody(); });
+  vsBody();
   $('#topic').oninput = e => { $('#cnt').textContent = e.target.value.length; e.target.classList.remove('invalid'); save(); };
   $$('[data-mode]').forEach(b => b.onclick = () => { save(); f.mode = b.dataset.mode; renderNew(); setTimeout(() => $('#ref')?.focus(), 50); });
   $('#heroGo').onclick = () => { $('#form').scrollIntoView({ behavior: 'smooth' }); $('#topic').focus({ preventScroll: true }); };
@@ -275,7 +291,9 @@ function renderNew() {
     if (f.topic.trim().length < 3) { $('#topic').classList.add('invalid'); $('#topic').focus(); return toast(t('topicRequired')); }
     const btn = $('#createBtn'); btn.disabled = true; btn.innerHTML = `<span class="spin"></span> ${esc(t('creating'))}`;
     try {
-      const job = await api('/api/jobs', { method: 'POST', body: { ...f, topic: f.topic.trim() } });
+      if (f.voice.source === 'file' && !f.voiceFile) { btn.disabled = false; btn.innerHTML = `${icon('play')} ${esc(t('createVideo'))}`; return toast(t('vsNoFile')); }
+      const job = await api('/api/jobs', { method: 'POST', body: { ...f, voiceFile: undefined, topic: f.topic.trim() } });
+      if (f.voice.source === 'file' && f.voiceFile) await api(`/api/jobs/${job.id}/upload?kind=voice&name=${encodeURIComponent(f.voiceFile.name)}`, { method: 'POST', body: f.voiceFile });
       if (S.status.claude) api(`/api/jobs/${job.id}/texts`, { method: 'POST', body: { mode: 'claude' } }).catch(() => {});
       const auto = $('#autoStart')?.checked;
       if (auto && S.status.claude) { try { const r = await api(`/api/jobs/${job.id}/video`, { method: 'POST', body: {} }); if (r.manual) toast(r.command); } catch (e) { toast(e.message); } }
@@ -432,6 +450,7 @@ function renderCoverBox() {
           ${c.bg ? `<button class="btn tiny ghost" id="clearBg">✕</button>` : ''}
           <label class="btn tiny">${icon('upload')} ${esc(t('fromImage'))}<input type="file" id="bgFile" accept="image/*" hidden></label>
           <div class="spacer"></div><button class="btn primary sm" id="saveCover">${icon('check')} ${esc(t('saveCover'))}</button></div>
+        ${j.files.videos.length ? `<div><div class="row" style="margin-bottom:8px"><span class="small muted" style="font-weight:600">${esc(t('fromVideo'))}</span><button class="btn tiny" id="mkFrames">${icon('image')} ${esc(t('pickFrames'))}</button></div><div class="thumbs" id="vframes"></div></div>` : ''}
         <div><div class="small muted" style="margin-bottom:8px;font-weight:600">${esc(t('covers'))} — ${esc(t('useAsBg'))}</div><div class="thumbs" id="thumbs"></div></div>
         <div class="panel-box">
           <h4>${icon('chrome')} ${esc(t('chatgptTitle'))}</h4>
@@ -451,6 +470,12 @@ function renderCoverBox() {
   $('#accent').oninput = e => { c.accent = e.target.value; redraw(); };
   $('#brand').onchange = e => { c.brand = e.target.checked; redraw(); };
   $('#ctext').oninput = e => { c.text = e.target.value; redraw(); };
+  $('#mkFrames') && ($('#mkFrames').onclick = async () => {
+    const bt = $('#mkFrames'); bt.disabled = true; bt.innerHTML = '<span class="spin"></span>';
+    try { const r = await api(`/api/jobs/${j.id}/frames`, { method: 'POST', body: {} });
+      $('#vframes').innerHTML = r.frames.map(x => `<figure><img src="/files/${j.id}/${x.file}?t=${Date.now()}" data-vf="${esc(x.file)}" title="${x.t}s"></figure>`).join('');
+      $$('[data-vf]').forEach(im => im.onclick = () => setBg(`/files/${j.id}/${im.dataset.vf}`, im.dataset.vf));
+    } catch (e) { toast(e.message); } bt.disabled = false; bt.innerHTML = t('pickFrames'); });
   $('#styleBg') && ($('#styleBg').onclick = () => setBg(`/api/styles/${JS.id}/poster`, L(JS.name)));
   $('#clearBg') && ($('#clearBg').onclick = () => { c.bg = null; c.bgName = ''; renderCoverBox(); });
   $('#bgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; await api(`/api/jobs/${j.id}/upload?kind=cover&name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }); setBg(URL.createObjectURL(f), f.name); };
@@ -630,6 +655,8 @@ function renderSettings() {
     <section class="card"><div class="stack">
       <label class="fld">${esc(t('defaultCta'))}<textarea id="cfgCta" rows="3" placeholder="${esc(t('ctaPh'))}">${esc(c.cta)}</textarea></label>
       <label class="fld">${esc(t('houseRules'))}<textarea id="cfgRules" rows="6" placeholder="${esc(t('houseRulesPh'))}">${esc(c.houseRules)}</textarea></label>
+      <label class="fld">${esc(t('defVoice'))}<input type="text" id="cfgVoice" value="${esc(c.voiceName || '')}" placeholder="${esc(t('vsNamePh'))}"></label>
+      <div class="fld">${esc(t('localSkills'))}<div id="localSkills" class="small muted">…</div></div>
       <label class="fld">${esc(t('skillPath'))}<input type="text" id="cfgSkill" value="${esc(c.skillPath)}" placeholder="${esc(s.skillPath)}"></label>
       <div class="row end"><button class="btn primary" id="cfgSave">${icon('check')} ${esc(t('save'))}</button></div>
     </div></section>
@@ -642,7 +669,8 @@ function renderSettings() {
         <p class="small muted" style="margin:0">${esc(t('consentBody'))}</p>
         <div class="row">${c.chromeConsent ? `<button class="btn sm danger" id="revokeBtn">${esc(t('revoke'))}</button>` : `<button class="btn sm" id="grantBtn">${esc(t('grant'))}</button>`}</div></div>
     </div></section>`);
-  $('#cfgSave').onclick = async () => { S.status.config = await api('/api/config', { method: 'POST', body: { cta: $('#cfgCta').value, houseRules: $('#cfgRules').value, skillPath: $('#cfgSkill').value.trim() } }); await loadStatus(); toast('✓ ' + t('saved')); };
+  $('#cfgSave').onclick = async () => { S.status.config = await api('/api/config', { method: 'POST', body: { cta: $('#cfgCta').value, houseRules: $('#cfgRules').value, skillPath: $('#cfgSkill').value.trim(), voiceName: $('#cfgVoice').value.trim() } }); await loadStatus(); toast('✓ ' + t('saved')); };
+  api('/api/skills').then(list => { $('#localSkills').innerHTML = list.length ? `<p style="margin:0 0 6px">${esc(t('localSkillsHint'))}</p>` + list.map(k => `<div class="row" style="gap:8px"><span class="pdot done"></span><b>${esc(k.id)}</b>${k.engine ? `<span class="mtag">engine</span>` : ''}${k.tools.length ? `<span class="mtag">${k.tools.length} tools</span>` : ''}</div>`).join('') : esc(t('noLocalSkills')); }).catch(() => {});
   $$('[data-cm]').forEach(b => b.onclick = async () => { S.status.config = await api('/api/config', { method: 'POST', body: { chromeMode: b.dataset.cm } }); await loadStatus(); $('#live').hidden = b.dataset.cm !== 'panel'; renderSettings(); });
   $('#loginBtn2').onclick = async () => { const r = await api('/api/claude/login', { method: 'POST', body: {} }); toast(r.manual ? r.command : '🔑'); };
   $('#revokeBtn') && ($('#revokeBtn').onclick = async () => { await api('/api/browser', { method: 'POST', body: { action: 'close' } }).catch(() => {}); S.status.config = await api('/api/config', { method: 'POST', body: { chromeConsent: false } }); renderSettings(); });

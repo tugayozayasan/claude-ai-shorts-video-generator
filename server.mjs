@@ -13,6 +13,7 @@ import { sessionLive, MODEL_CHOICES, AGENT_MODELS, PRESETS, TASKS, writeAgents, 
 import { findFfmpeg, notify, revealFolder } from './lib/platform.mjs';
 import * as B from './lib/browser.mjs';
 import * as OC from './lib/ownchrome.mjs';
+import { localVideoSkills, helperSkillsPrompt, helperSkillDirs } from './lib/skills.mjs';
 import { listStyles, getStyle, skillDir, previewVideo, createStyle, savePreview, deleteStyle, STYLES_DIR } from './lib/styles.mjs';
 import { checks as setupChecks, install as setupInstall, testClaude, setupEvents, isRunning } from './lib/setup.mjs';
 
@@ -34,7 +35,7 @@ function loadDotEnv(f) {
 
 // ---------------- ayarlar ----------------
 const DEFAULTS = {
-  chromeConsent: false, cta: '', houseRules: '', skillPath: '', chromeMode: 'own', claudeChrome: true,
+  chromeConsent: false, cta: '', houseRules: '', skillPath: '', chromeMode: 'own', claudeChrome: true, voiceSource: 'elevenlabs', voiceName: '',
   leaderModel: 'opus', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
 };
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -128,6 +129,12 @@ function allUsage() {
 }
 
 // ---------------- Claude video istemi ----------------
+function voiceLine(job, d) {
+  const v = job.voice || {};
+  if (v.source === 'file') return `SESLENDİRME: Kullanıcı kendi ses dosyasını yükledi: ${path.join(d, 'voice', v.name || '')}. Yeni ses ÜRETME; bu dosyayı kullan (gerekirse boşluk kes, tempo ayarla, kelime zamanlarını çıkar).`;
+  if (v.source === 'elevenlabs') return `SESLENDİRME: ElevenLabs'te, kullanıcının kendi Chrome'unda (Claude in Chrome) "${v.name || config().voiceName || 'kullanıcının seçtiği ses'}" sesiyle üret. Metni UTF-8 olarak yapıştır (Türkçe harfler bozulmasın), üretilen MP3'ü indir ve iş klasörüne kopyala.`;
+  return 'SESLENDİRME: Skill\'in önerdiği yolu kullan; kullanıcı belirli bir ses seçmedi.';
+}
 function videoPrompt(job, d) {
   const cfg = config(), SKILL = jobSkill(job);
   const style = getStyle(job.style || 'yumurta-kafa', skillOverride());
@@ -141,10 +148,13 @@ ${style?.prompt ? `Stil notu: ${style.prompt}\n` : ''}
 
 Konu / hikâye: ${job.topic}
 ${job.ref ? `Referans kaynak: ${job.ref}\n- GitHub reposu ise klonla, stil ve kurallarını analiz et; video linki ise indir, kare ve ses analizi yap (yalnızca ÇALIŞMA malzemesi: yeniden yükleme, adını anma).` : 'Referans kaynak yok: skill\'in kendi stilini kullan.'}
+${voiceLine(job, d)}
 Video dilleri: ${job.videoLangs.map(l => `${l} (${LANGS[l]})`).join(', ')} — her dil için ayrı seslendirme + altyazı, aynı story.js (dil başına bir mp4).
 Format: ${job.format || style?.format || '9:16'} (${(job.format || style?.format) === '16:9' ? '1920x1080 yatay' : '1080x1920 dikey'}). Hedef süre: ${job.duration} sn. Ek notlar: ${job.notes || '—'}
 ${cfg.houseRules ? `\nKULLANICININ SABİT KURALLARI:\n${cfg.houseRules}\n` : ''}
 ${leaderInstructions(cfg)}
+
+${helperSkillsPrompt(SKILL)}
 
 TARAYICI: Seslendirme (ElevenLabs) ve diğer web işleri için Claude in Chrome araçlarını kullan; kullanıcının kendi Chrome'unda yeni sekme aç, oturumları zaten açık. Şifre yazma.
 
@@ -228,6 +238,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/api/shutdown' && req.method === 'POST') { send(res, 200, { ok: true }); setTimeout(() => process.exit(0), 100); return; }
     // ---- styles ----
     if (p === '/api/styles' && req.method === 'GET') return send(res, 200, listStyles(skillOverride()));
+    if (p === '/api/skills' && req.method === 'GET') return send(res, 200, localVideoSkills());
     if (p === '/api/styles' && req.method === 'POST') { const b = await json(req); if (!String(b.name || '').trim()) return send(res, 400, { error: 'Name required' }); return send(res, 201, createStyle(b)); }
     const sm = p.match(/^\/api\/styles\/([\w-]+)(?:\/(\w+))?$/);
     if (sm) {
@@ -294,6 +305,7 @@ const server = http.createServer(async (req, res) => {
         duration: Math.min(65, Math.max(30, Number(inp.duration) || 45)), createdAt: new Date().toISOString(),
         style: getStyle(String(inp.style || ''), skillOverride()) ? String(inp.style) : 'yumurta-kafa',
         format: (getStyle(String(inp.style || ''), skillOverride()) || {}).format || '9:16',
+        voice: { source: ['elevenlabs', 'file', 'auto'].includes(inp.voice?.source) ? inp.voice.source : 'auto', name: String(inp.voice?.name || '').slice(0, 80) },
       };
       writeJson(path.join(jobDir(id), 'job.json'), job);
       fs.mkdirSync(path.join(jobDir(id), 'out'), { recursive: true });
@@ -314,7 +326,7 @@ const server = http.createServer(async (req, res) => {
       if (!act && req.method === 'PATCH') {
         const patch = await json(req);
         const base = readJson(path.join(d, 'job.json'));
-        for (const k of ['topic', 'ref', 'notes', 'cta', 'platforms', 'langs', 'videoLangs', 'duration', 'shareVideo', 'style']) if (k in patch) base[k] = patch[k];
+        for (const k of ['topic', 'ref', 'notes', 'cta', 'platforms', 'langs', 'videoLangs', 'duration', 'shareVideo', 'style', 'voice']) if (k in patch) base[k] = patch[k];
         writeJson(path.join(d, 'job.json'), base); return send(res, 200, loadJob(id));
       }
       if (act === 'usage') return send(res, 200, jobUsage(id));
@@ -349,7 +361,7 @@ const server = http.createServer(async (req, res) => {
         u.sessions.push({ id: sessionId, cwd: ROOT, leader: cfg.leaderModel, at: new Date().toISOString() }); writeJson(path.join(d, 'usage.json'), u);
         writeJson(path.join(d, 'status.json'), { stage: 'basladi', percent: 2, message: `Claude Code başlatıldı (lider: ${cfg.leaderModel}).`, log: [], tasks: [] });
         const { launch } = await json(req);
-        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [jobSkill(job), d], sessionId, promptFile: pf, chrome: cfg.claudeChrome !== false };
+        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [jobSkill(job), d, ...helperSkillDirs(jobSkill(job))], sessionId, promptFile: pf, chrome: cfg.claudeChrome !== false };
         if (launch === false) return send(res, 200, { prompt, ...run });   // konsol modu: CLI kendi terminalinde çalıştırır
         const r = await openClaudeTerminal({ ...run, title: `Video: ${job.title}` });
         return send(res, 200, { prompt, ...r });
@@ -358,7 +370,9 @@ const server = http.createServer(async (req, res) => {
       if (act === 'status' && req.method === 'POST') { writeJson(path.join(d, 'status.json'), await json(req)); return send(res, 200, { ok: true }); }
       if (act === 'upload' && req.method === 'POST') {
         const name = path.basename(url.searchParams.get('name') || 'video.mp4').replace(/[^\w.\-]/g, '_');
-        const target = url.searchParams.get('kind') === 'cover' ? path.join(d, `kapak-yuklenen-${Date.now()}${path.extname(name) || '.png'}`) : path.join(d, 'out', name);
+        const kind = url.searchParams.get('kind');
+        if (kind === 'voice') { const vd = path.join(d, 'voice'); fs.mkdirSync(vd, { recursive: true }); const vf = path.join(vd, 'kullanici-sesi' + (path.extname(name) || '.mp3')); fs.writeFileSync(vf, await body(req)); const jj = readJson(path.join(d, 'job.json')); jj.voice = { source: 'file', name: path.basename(vf) }; writeJson(path.join(d, 'job.json'), jj); return send(res, 200, loadJob(id)); }
+        const target = kind === 'cover' ? path.join(d, `kapak-yuklenen-${Date.now()}${path.extname(name) || '.png'}`) : path.join(d, 'out', name);
         fs.mkdirSync(path.dirname(target), { recursive: true });
         fs.writeFileSync(target, await body(req));
         return send(res, 200, loadJob(id));
@@ -375,6 +389,19 @@ const server = http.createServer(async (req, res) => {
         const out = path.join(d, `kapak-kare-${Math.round(t * 10)}.png`);
         await new Promise((ok, no) => execFile(ff, ['-y', '-loglevel', 'error', '-ss', String(t), '-i', src, '-frames:v', '1', out], e => e ? no(e) : ok()));
         return send(res, 200, loadJob(id));
+      }
+      if (act === 'frames' && req.method === 'POST') {
+        const ff = findFfmpeg(); const v = job.files.videos[0];
+        if (!ff || !v) return send(res, 400, { error: !ff ? 'ffmpeg bulunamadı' : 'Henüz video yok' });
+        const src = path.join(d, v), fd = path.join(d, 'frames'); fs.mkdirSync(fd, { recursive: true });
+        const dur = await new Promise(ok => execFile(ff, ['-i', src], (e, so, se) => { const m = String(se).match(/Duration: (\d+):(\d+):([\d.]+)/); ok(m ? (+m[1]) * 3600 + (+m[2]) * 60 + parseFloat(m[3]) : 10); }));
+        const out = [];
+        for (let i = 0; i < 10; i++) {
+          const ts = +(dur * (i + .5) / 10).toFixed(2), f = path.join(fd, `kare-${String(i).padStart(2, '0')}.jpg`);
+          await new Promise(ok => execFile(ff, ['-y', '-loglevel', 'error', '-ss', String(ts), '-i', src, '-frames:v', '1', '-q:v', '3', f], () => ok()));
+          if (fs.existsSync(f)) out.push({ t: ts, file: `frames/${path.basename(f)}` });
+        }
+        return send(res, 200, { frames: out });
       }
       if (act === 'chatgpt' && req.method === 'POST') {
         const { prompt } = await json(req);
