@@ -174,7 +174,7 @@ async function run() {
       }
       const r = await api(`/api/jobs/${id}/video`, { method: 'POST', body: { launch: false } });
       const bin = findClaude(); if (!bin) throw new Error('Claude Code CLI not found.');
-      const args = ['--model', r.model, '--session-id', r.sessionId, ...r.addDirs.flatMap(d => ['--add-dir', d]), r.prompt];
+      const args = ['--model', r.model, '--session-id', r.sessionId, ...(r.chrome ? ['--chrome'] : []), ...r.addDirs.flatMap(d => ['--add-dir', d]), '--', r.prompt];
       console.log(green(`✓ starting Claude (leader: ${r.model}). Ctrl+C to quit.`));
       const p = spawn(bin, args, { cwd: r.cwd, stdio: 'inherit', env: cleanEnv() });
       await new Promise(res => p.on('close', res));

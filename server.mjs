@@ -12,6 +12,7 @@ import { LANGS, PLATFORMS, buildTextPrompt, templateTexts, normalizeTexts } from
 import { sessionLive, MODEL_CHOICES, AGENT_MODELS, PRESETS, TASKS, writeAgents, routingTable, leaderInstructions, sessionUsage, addHeadlessUsage, summarize } from './lib/models.mjs';
 import { findFfmpeg, notify, revealFolder } from './lib/platform.mjs';
 import * as B from './lib/browser.mjs';
+import * as OC from './lib/ownchrome.mjs';
 import { listStyles, getStyle, skillDir, previewVideo, createStyle, savePreview, deleteStyle, STYLES_DIR } from './lib/styles.mjs';
 import { checks as setupChecks, install as setupInstall, testClaude, setupEvents, isRunning } from './lib/setup.mjs';
 
@@ -33,7 +34,7 @@ function loadDotEnv(f) {
 
 // ---------------- ayarlar ----------------
 const DEFAULTS = {
-  chromeConsent: false, cta: '', houseRules: '', skillPath: '',
+  chromeConsent: false, cta: '', houseRules: '', skillPath: '', chromeMode: 'own', claudeChrome: true,
   leaderModel: 'opus', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
 };
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
@@ -145,6 +146,8 @@ Format: ${job.format || style?.format || '9:16'} (${(job.format || style?.format
 ${cfg.houseRules ? `\nKULLANICININ SABİT KURALLARI:\n${cfg.houseRules}\n` : ''}
 ${leaderInstructions(cfg)}
 
+TARAYICI: Seslendirme (ElevenLabs) ve diğer web işleri için Claude in Chrome araçlarını kullan; kullanıcının kendi Chrome'unda yeni sekme aç, oturumları zaten açık. Şifre yazma.
+
 İLERLEME BİLDİRİMİ (panel bunu canlı gösterir) — her aşamada şu dosyayı güncelle:
 ${path.join(d, 'status.json')}
 {"stage":"arastirma|senaryo|ses|sahne|kareler|kontrol|ses-miksi|final|bitti|hata","percent":0-100,"message":"kısa açıklama","log":["..."],"tasks":[{"task":"...","agent":"...","model":"...","at":"ISO"}]}
@@ -164,7 +167,15 @@ async function runShare(job, platforms, lang, auto) {
   if (!video) throw new Error('Paylaşılacak video yok.');
   const cover = job.files.covers[0] && path.join(d, job.files.covers[0]);
   const results = {};
-  for (const p of platforms) {
+  if (config().chromeMode !== 'panel') {
+    // kullanıcının kendi Chrome'u: sekmeleri aç, ilk metni panoya kopyala, videoyu Finder'da göster
+    await OC.openTabs(platforms.map(p => B.SHARE_URLS[p]));
+    const first = job.texts?.texts?.[lang]?.[platforms[0]] || {};
+    await OC.clip([first.title, first.description].filter(Boolean).join('\n\n') || job.topic);
+    OC.revealFile(path.join(d, video));
+    for (const p of platforms) results[p] = { ok: true, steps: ['sekme açıldı (kendi Chrome)', 'metin: Metinler sekmesinden kopyala', 'video Finder\'da seçili, sürükle-bırak'] };
+    B.events.emit('log', `✅ ${platforms.length} sekme kendi Chrome'unda açıldı; video Finder'da seçili, ${platforms[0]} metni panoda.`);
+  } else for (const p of platforms) {
     const t = job.texts?.texts?.[lang]?.[p] || {};
     results[p] = await B.sharePlatform(p, { video: path.join(d, video), cover, title: t.title, description: t.description || job.topic, auto });
   }
@@ -253,6 +264,10 @@ const server = http.createServer(async (req, res) => {
     }
     if (p === '/api/browser' && req.method === 'POST') {
       const { action, url: u } = await json(req);
+      if (config().chromeMode !== 'panel') {
+        if (action === 'open' || action === 'goto') await OC.openTabs(u && /^https:\/\//.test(u) ? u : 'https://chatgpt.com/');
+        return send(res, 200, { browserOpen: false, own: true });
+      }
       if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
       if (action === 'open') await B.ensureBrowser();
       if (action === 'close') await B.closeBrowser();
@@ -334,7 +349,7 @@ const server = http.createServer(async (req, res) => {
         u.sessions.push({ id: sessionId, cwd: ROOT, leader: cfg.leaderModel, at: new Date().toISOString() }); writeJson(path.join(d, 'usage.json'), u);
         writeJson(path.join(d, 'status.json'), { stage: 'basladi', percent: 2, message: `Claude Code başlatıldı (lider: ${cfg.leaderModel}).`, log: [], tasks: [] });
         const { launch } = await json(req);
-        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [jobSkill(job), d], sessionId, promptFile: pf };
+        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [jobSkill(job), d], sessionId, promptFile: pf, chrome: cfg.claudeChrome !== false };
         if (launch === false) return send(res, 200, { prompt, ...run });   // konsol modu: CLI kendi terminalinde çalıştırır
         const r = await openClaudeTerminal({ ...run, title: `Video: ${job.title}` });
         return send(res, 200, { prompt, ...r });
@@ -362,15 +377,24 @@ const server = http.createServer(async (req, res) => {
         return send(res, 200, loadJob(id));
       }
       if (act === 'chatgpt' && req.method === 'POST') {
-        if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
         const { prompt } = await json(req);
+        if (config().chromeMode !== 'panel') {
+          await OC.clip(prompt);
+          await OC.openTabs('https://chatgpt.com/');
+          B.events.emit('log', "ChatGPT kendi Chrome'unda açıldı; istem panoda (⌘V). Üretilen görseli indir; panel İndirilenler'den kendisi alacak.");
+          OC.watchDownloads(path.join(d, `kapak-chatgpt-${Date.now()}.png`), { onLog: m => B.events.emit('log', m) })
+            .then(f => B.events.emit('log', `✅ ChatGPT kapağı alındı: ${path.basename(f)}`))
+            .catch(e => B.events.emit('log', `⚠️ ChatGPT: ${e.message}`));
+          return send(res, 202, { started: true, own: true });
+        }
+        if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
         B.chatgptImage(prompt, path.join(d, `kapak-chatgpt-${Date.now()}.png`))
           .then(f => B.events.emit('log', `✅ ChatGPT kapağı hazır: ${path.basename(f)}`))
           .catch(e => B.events.emit('log', `⚠️ ChatGPT: ${e.message}`));
         return send(res, 202, { started: true });
       }
       if (act === 'share' && req.method === 'POST') {
-        if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
+        if (config().chromeMode === 'panel' && !config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
         const { platforms, lang, auto, mode, at } = await json(req);
         if (mode === 'schedule') {
           const share = readJson(path.join(d, 'share.json'), { history: [], schedule: null });

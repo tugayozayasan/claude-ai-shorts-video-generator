@@ -463,7 +463,7 @@ function renderCoverBox() {
     if (!(await ensureConsent())) return;
     const p = $('#gptPrompt').value.trim(); if (!p) return $('#gptPrompt').classList.add('invalid');
     openLive();
-    try { await api(`/api/jobs/${j.id}/chatgpt`, { method: 'POST', body: { prompt: p } }); } catch (e) { toast(e.message); }
+    try { const r = await api(`/api/jobs/${j.id}/chatgpt`, { method: 'POST', body: { prompt: p } }); if (r.own) toast(t('ownGpt')); } catch (e) { toast(e.message); }
   };
   redraw(); renderCoverThumbs();
 }
@@ -636,11 +636,14 @@ function renderSettings() {
     <section class="card"><div class="grid2">
       <div class="stack"><h3>${esc(t('envTitle'))}</h3>${env.map(([n, ok]) => `<div class="row"><span class="pdot ${ok ? 'done' : ''}" style="${ok ? '' : 'background:var(--err)'}"></span>${esc(n)}<div class="spacer"></div><span class="small muted">${ok ? '✓' : '✕'}</span></div>`).join('')}
         <div class="row"><button class="btn sm" id="loginBtn2">🔑 ${esc(t('login'))}</button></div></div>
-      <div class="stack"><h3>${esc(t('chromeAccess'))}</h3><div class="row">${c.chromeConsent ? `<span class="mtag" style="background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)">${esc(t('granted'))}</span>` : `<span class="mtag" style="background:var(--field);color:var(--muted)">${esc(t('notGranted'))}</span>`}</div>
+      <div class="stack"><h3>${esc(t('chromeAccess'))}</h3>
+        <div class="seg" id="cmode"><button data-cm="own" class="${c.chromeMode !== 'panel' ? 'on' : ''}">${esc(t('cmOwn'))}</button><button data-cm="panel" class="${c.chromeMode === 'panel' ? 'on' : ''}">${esc(t('cmPanel'))}</button></div>
+        <p class="small muted" style="margin:0">${esc(c.chromeMode === 'panel' ? t('cmPanelHint') : t('cmOwnHint'))}</p><div class="row">${c.chromeConsent ? `<span class="mtag" style="background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok)">${esc(t('granted'))}</span>` : `<span class="mtag" style="background:var(--field);color:var(--muted)">${esc(t('notGranted'))}</span>`}</div>
         <p class="small muted" style="margin:0">${esc(t('consentBody'))}</p>
         <div class="row">${c.chromeConsent ? `<button class="btn sm danger" id="revokeBtn">${esc(t('revoke'))}</button>` : `<button class="btn sm" id="grantBtn">${esc(t('grant'))}</button>`}</div></div>
     </div></section>`);
   $('#cfgSave').onclick = async () => { S.status.config = await api('/api/config', { method: 'POST', body: { cta: $('#cfgCta').value, houseRules: $('#cfgRules').value, skillPath: $('#cfgSkill').value.trim() } }); await loadStatus(); toast('✓ ' + t('saved')); };
+  $$('[data-cm]').forEach(b => b.onclick = async () => { S.status.config = await api('/api/config', { method: 'POST', body: { chromeMode: b.dataset.cm } }); await loadStatus(); $('#live').hidden = b.dataset.cm !== 'panel'; renderSettings(); });
   $('#loginBtn2').onclick = async () => { const r = await api('/api/claude/login', { method: 'POST', body: {} }); toast(r.manual ? r.command : '🔑'); };
   $('#revokeBtn') && ($('#revokeBtn').onclick = async () => { await api('/api/browser', { method: 'POST', body: { action: 'close' } }).catch(() => {}); S.status.config = await api('/api/config', { method: 'POST', body: { chromeConsent: false } }); renderSettings(); });
   $('#grantBtn') && ($('#grantBtn').onclick = async () => { if (await ensureConsent()) renderSettings(); });
@@ -655,6 +658,7 @@ function renderHelp() {
 
 // ---------------- Chrome izni + canlı yayın ----------------
 async function ensureConsent() {
+  if (S.status.config.chromeMode !== 'panel') return true;   // kendi Chrome'um: otomasyon yok, izin gerekmez
   if (S.status.config.chromeConsent) return true;
   const dlg = $('#consent');
   const ans = await new Promise(res => { dlg.onclose = () => res(dlg.returnValue); $$('button', dlg).forEach(b => b.onclick = () => dlg.close(b.value)); dlg.showModal(); });
@@ -698,6 +702,7 @@ async function init() {
   await Promise.all([loadStyles(), loadSetup()]);
   if (S.setup && !S.setup.ready && !localStorage.getItem('setupSeen') && !location.hash) location.hash = 'setup';
   initLive();
+  $('#live').hidden = S.status.config.chromeMode !== 'panel';
   window.addEventListener('hashchange', route);
   await loadJobs(); await route();
   setInterval(() => { refreshJob(); loadJobs(); }, 4000);
