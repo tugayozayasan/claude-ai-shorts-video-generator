@@ -629,7 +629,7 @@ async function renderModelsPage() {
   const gu = await api('/api/usage').catch(() => ({ models: [] }));
   const st = S.status, cfg = st.config, P = st.models.presets;
   const cost = n => '●'.repeat(n) + '<span style="opacity:.25">' + '●'.repeat(5 - n) + '</span>';
-  const presetCost = { tasarruf: 1, ekonomik: 1, dengeli: 3, kalite: 5 };
+  const presetCost = { minimum: 1, tasarruf: 1, ekonomik: 1, dengeli: 3, kalite: 5 };
   main(`<section class="hero compact"><h1>${esc(t('modelsTitle'))}</h1><p>${esc(t('modelsSub'))}</p></section>
     <section class="card"><div class="stack">
       <h3>${esc(t('presetTitle'))}</h3>

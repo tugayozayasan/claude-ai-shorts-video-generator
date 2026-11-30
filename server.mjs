@@ -36,7 +36,7 @@ function loadDotEnv(f) {
 // ---------------- ayarlar ----------------
 const DEFAULTS = {
   chromeConsent: false, cta: '', houseRules: '', skillPath: '', chromeMode: 'own', claudeChrome: true, voiceSource: 'elevenlabs', voiceName: '',
-  leaderModel: 'claude-sonnet-5', planner: 'opus', effort: 'medium', preset: 'tasarruf', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
+  leaderModel: 'opus', planner: '', effort: 'low', agentEffort: 'low', preset: 'minimum', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
 };
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
@@ -44,7 +44,7 @@ const config = () => { const c = readJson(CONFIG, {}); return { ...DEFAULTS, ...
 const skillOverride = () => process.env.YUMURTA_SKILL || config().skillPath || '';
 const skillPath = () => skillOverride() || path.join(os.homedir(), '.claude/skills/yumurta-stili');
 const jobSkill = job => skillDir(getStyle(job.style || 'yumurta-kafa', skillOverride()) || { id: 'yumurta-kafa', skill: 'yumurta-stili' }, skillOverride()) || skillPath();
-writeAgents(ROOT, config().routing);
+writeAgents(ROOT, config().routing, config().agentEffort);
 
 // ---------------- yardımcılar ----------------
 // ilk cümle; "Hz.", "Dr." gibi kısaltmalarda (≤3 harf) bölme
@@ -260,7 +260,7 @@ const server = http.createServer(async (req, res) => {
       if (patch.preset && PRESETS[patch.preset]) patch = { ...PRESETS[patch.preset], preset: patch.preset };
       const c = { ...readJson(CONFIG, {}), ...patch };
       if (patch.routing) c.routing = { ...config().routing, ...patch.routing };
-      writeJson(CONFIG, c); writeAgents(ROOT, config().routing);
+      writeJson(CONFIG, c); writeAgents(ROOT, config().routing, config().agentEffort);
       return send(res, 200, config());
     }
     if (p === '/api/elevenlabs/key' && req.method === 'POST') {

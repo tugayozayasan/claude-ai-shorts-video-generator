@@ -307,7 +307,9 @@ Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. T
 ## 👑 Leader model & low usage
 
 
-**Saver preset (default).** Opus writes only `PLAN.md` (script, shot list, a brief for every agent, acceptance checks) in one short headless run. Then Sonnet 5 carries out the plan at medium effort, with Haiku 5.5 helpers. The prompt also enforces a usage budget: short command output, no frame-by-frame viewing by the leader, at most two fix rounds, short agent reports, and no browser screenshots. If `ELEVENLABS_API_KEY` is in `.env`, the voice-over uses the API instead of the browser. The target is about 3–5% of a weekly quota per video.
+**Minimum preset (default).** Opus 5.5 leads at low effort and acts only as a manager: it writes the script and shot list, briefs the agents and gives final approval. It never runs commands, opens code or views single frames itself. Haiku 4.5 agents do research, timing, audio, frame checks and status notes; Sonnet 4.5 writes scene code. Agents also run at low effort and report in at most 100 words. Independent jobs run in parallel, with at most one fix round.
+
+**Saver preset.** Opus writes only `PLAN.md` (script, shot list, a brief for every agent, acceptance checks) in one short headless run. Then Sonnet 5 carries out the plan at medium effort, with Haiku 5.5 helpers. The prompt also enforces a usage budget: short command output, no frame-by-frame viewing by the leader, at most two fix rounds, short agent reports, and no browser screenshots. If `ELEVENLABS_API_KEY` is in `.env`, the voice-over uses the API instead of the browser. The target is about 3–5% of a weekly quota per video.
 
 - **Leader:** the default is the `opus` alias, which always means the newest Opus. Today that is Opus 5.5; when Opus 5.6 comes out it is used with no change on your side.
 - The leader plans, writes the script, makes the final decisions and does the final quality check. Routine work goes to sub-agents in `.claude/agents/`.
