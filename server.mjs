@@ -207,6 +207,7 @@ const server = http.createServer(async (req, res) => {
       const r = await openClaudeTerminal({ cwd: ROOT, promptFile: null, title: 'Claude Code — giriş' });
       return send(res, 200, r);
     }
+    if (p === '/api/shutdown' && req.method === 'POST') { send(res, 200, { ok: true }); setTimeout(() => process.exit(0), 100); return; }
     if (p === '/api/usage') return send(res, 200, { models: allUsage(), routing: routingTable(config()) });
     if (p === '/api/live') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
@@ -294,7 +295,10 @@ const server = http.createServer(async (req, res) => {
         const u = readJson(path.join(d, 'usage.json'), { headless: {}, sessions: [] });
         u.sessions.push({ id: sessionId, cwd: ROOT, leader: cfg.leaderModel, at: new Date().toISOString() }); writeJson(path.join(d, 'usage.json'), u);
         writeJson(path.join(d, 'status.json'), { stage: 'basladi', percent: 2, message: `Claude Code başlatıldı (lider: ${cfg.leaderModel}).`, log: [], tasks: [] });
-        const r = await openClaudeTerminal({ cwd: ROOT, promptFile: pf, title: `Video: ${job.title}`, model: cfg.leaderModel, addDirs: [skillPath(), d], sessionId });
+        const { launch } = await json(req);
+        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [skillPath(), d], sessionId, promptFile: pf };
+        if (launch === false) return send(res, 200, { prompt, ...run });   // konsol modu: CLI kendi terminalinde çalıştırır
+        const r = await openClaudeTerminal({ ...run, title: `Video: ${job.title}` });
         return send(res, 200, { prompt, ...r });
       }
       if (act === 'prompt') return send(res, 200, { prompt: videoPrompt(job, d) });

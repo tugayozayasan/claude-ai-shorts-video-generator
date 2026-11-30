@@ -36,7 +36,7 @@ const { findChrome } = await import('../lib/browser.mjs');
 const { findFfmpeg } = await import('../lib/platform.mjs');
 
 const claude = findClaude();
-claude ? ok(`Claude Code: ${claude}`) : warn('Claude Code CLI bulunamadı → https://claude.com/claude-code  (ya da .env: CLAUDE_BIN=)');
+claude ? (ok(`Claude Code: ${claude}`), info('Claude girişi: bir kez `claude` çalıştırıp giriş yap ya da .env içine ANTHROPIC_API_KEY / CLAUDE_CODE_OAUTH_TOKEN yaz. Test: claude -p "merhaba"')) : warn('Claude Code CLI bulunamadı → https://claude.com/claude-code  (ya da .env: CLAUDE_BIN=)');
 const chrome = findChrome();
 chrome ? ok(`Chrome: ${chrome}`) : warn('Google Chrome bulunamadı (ChatGPT kapağı ve paylaşım için gerekli; .env: CHROME_PATH=)');
 const ff = findFfmpeg();

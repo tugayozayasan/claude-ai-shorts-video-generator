@@ -7,7 +7,9 @@
   "scripts": {
     "start": "node server.mjs",
     "setup": "node scripts/setup.mjs",
-    "check": "node scripts/setup.mjs --check"
+    "check": "node scripts/setup.mjs --check",
+    "cli": "node scripts/cli.mjs",
+    "screenshots": "node scripts/screenshots.mjs"
   },
   "dependencies": {
     "puppeteer-core": "^23.11.1"
@@ -16,5 +18,8 @@
     "node": ">=18.17"
   },
   "license": "MIT",
-  "author": "AsanTek Digital & Tugay Özay ASAN (https://asantekdigital.com)"
+  "author": "AsanTek Digital & Tugay Özay ASAN (https://asantekdigital.com)",
+  "bin": {
+    "yumurta-panel": "scripts/cli.mjs"
+  }
 }
