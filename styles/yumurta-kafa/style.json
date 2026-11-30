@@ -1,0 +1,13 @@
+{
+  "id": "yumurta-kafa",
+  "name": { "en": "Egg-head", "tr": "Yumurta kafa" },
+  "description": {
+    "en": "Flat white egg-head characters in a saturated 3D world, ink lines, a visible warm light, a gliding camera and one-word captions. 30–65 s vertical stories.",
+    "tr": "Doygun 3B dünyada düz beyaz yumurta kafalı karakterler, mürekkep çizgileri, görünür sıcak ışık, hiç durmayan kamera ve tek kelimelik altyazılar. 30–65 sn dikey hikâyeler."
+  },
+  "skill": "yumurta-stili",
+  "repo": "https://github.com/kodlaciz/yumurta-stili.git",
+  "preview": { "image": "poster.jpg", "video": "skill:ornek/is-odasi.mp4" },
+  "tags": ["3D", "cartoon", "story"],
+  "prompt": "Read SKILL.md and STIL_KITABI.md first; follow the skill's Physical logic checklist and Gotchas."
+}

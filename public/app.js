@@ -6,7 +6,7 @@ const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const S = { status: null, jobs: [], job: null, tab: 'texts', sig: {}, dirtyTexts: false, textLang: null, shareLang: null,
+const S = { status: null, jobs: [], styles: [], setup: null, job: null, tab: 'texts', sig: {}, dirtyTexts: false, textLang: null, shareLang: null,
   form: null, cover: { fmt: 'v', bg: null, bgName: '', accent: '#ffb347', brand: true, text: '' } };
 const PICON = { youtube: ['YT', '#ff0033'], instagram: ['IG', 'linear-gradient(135deg,#feda75,#d62976,#4f5bd5)'], tiktok: ['TT', '#111'], facebook: ['FB', '#1877f2'], x: ['X', '#000'], linkedin: ['in', '#0a66c2'] };
 const STAGES = ['basladi', 'arastirma', 'senaryo', 'ses', 'sahne', 'kareler', 'kontrol', 'ses-miksi', 'final', 'bitti'];
@@ -104,15 +104,126 @@ const HERO_ART = `<div class="hero-art"><span class="ring"></span><span class="o
   <svg class="egg" viewBox="0 0 160 140"><path d="M82 8c30 0 68 24 68 66 0 40-30 62-70 62S8 114 8 74C8 34 50 8 82 8z" fill="#2a1a2c"/><path d="M82 5c30 0 66 24 66 64 0 38-29 58-68 58S10 109 10 71C10 33 50 5 82 5z" fill="#fff"/><path d="M58 67a9 9 0 0 0 18 0zM96 67a9 9 0 0 0 18 0z" fill="#2a1a2c"/><path d="M54 67q11-4 24 0M92 67q11-4 24 0M58 51q10-6 20-2M96 49q10-4 20 2M76 95q12 8 26-2" stroke="#2a1a2c" stroke-width="4" fill="none" stroke-linecap="round"/></svg>
   <span class="chip a">${icon('wave')}</span><span class="chip b">T</span></div>`;
 
+// ---------------- stiller ----------------
+const L = o => (o && (o[getLang()] || o.en || o.tr)) || '';
+function styleCards(sel) {
+  return S.styles.map(st => `<div class="style-card ${st.id === sel ? 'on' : ''}" data-style="${esc(st.id)}" role="button" tabindex="0">
+      <div class="thumb">${st.hasImage ? `<img src="/api/styles/${st.id}/poster" alt="" loading="lazy">` : `<div class="noimg">${icon('image')}</div>`}
+        ${st.hasVideo ? `<button class="play" data-play="${esc(st.id)}" title="${esc(t('watchSample'))}" aria-label="${esc(t('watchSample'))}">${icon('play')}</button>` : ''}
+        ${st.id === sel ? `<span class="chk">${icon('check')}</span>` : ''}</div>
+      <div class="meta"><b>${esc(L(st.name))}</b>${st.installed ? '' : `<span class="opt-tag">${esc(t('notInstalled'))}</span>`}<p>${esc(L(st.description))}</p></div>
+    </div>`).join('') + `<button class="style-card add" id="addStyle">${icon('plus')}<b>${esc(t('addStyle'))}</b></button>`;
+}
+function bindStyleCards(f) {
+  $$('[data-style]').forEach(c => c.onclick = e => {
+    if (e.target.closest('[data-play]')) return;
+    f.style = c.dataset.style; $('#styleGrid').innerHTML = styleCards(f.style); paint($('#styleGrid')); bindStyleCards(f);
+  });
+  $$('[data-play]').forEach(b => b.onclick = e => { e.stopPropagation(); const st = S.styles.find(x => x.id === b.dataset.play); openVideo(`/api/styles/${st.id}/video`, L(st.name)); });
+  $('#addStyle') && ($('#addStyle').onclick = () => openStyleDialog(f));
+}
+function openVideo(src, title) {
+  const d = $('#videoDlg'); $('#videoTitle').textContent = title; const v = $('#videoEl'); v.src = src;
+  d.onclose = () => { v.pause(); v.removeAttribute('src'); v.load(); };
+  d.showModal(); v.play().catch(() => {});
+}
+function openStyleDialog(f) {
+  const d = $('#styleDlg');
+  d.innerHTML = `<div class="dlg-ic">${icon('sparkle')}</div><h3>${esc(t('addStyleTitle'))}</h3><p class="small">${esc(t('addStyleSub'))}</p>
+    <div class="stack">
+      <label class="fld">${esc(t('styleName'))} *<input type="text" id="nsName" placeholder="Anime / Pixel art / Paper cut…"></label>
+      <label class="fld">${esc(t('styleDesc'))}<input type="text" id="nsDesc"></label>
+      <div class="grid2"><label class="fld">${esc(t('styleSkill'))}<input type="text" id="nsSkill" placeholder="my-style-skill"></label>
+      <label class="fld">${esc(t('styleRepo'))}<input type="url" id="nsRepo" placeholder="https://github.com/…"></label></div>
+      <label class="fld">${esc(t('stylePrompt'))}<textarea id="nsPrompt" rows="2"></textarea></label>
+      <div class="grid2"><label class="fld">${esc(t('posterImg'))}<input type="file" id="nsImg" accept="image/*"></label>
+      <label class="fld">${esc(t('previewVid'))}<input type="file" id="nsVid" accept="video/*"></label></div>
+      <div class="row end"><button class="btn ghost" id="nsCancel">${esc(t('cancel'))}</button><button class="btn primary" id="nsCreate">${icon('plus')} ${esc(t('create2'))}</button></div>
+    </div>`;
+  paint(d); d.showModal();
+  $('#nsCancel').onclick = () => d.close();
+  $('#nsCreate').onclick = async () => {
+    const name = $('#nsName').value.trim(); if (!name) return $('#nsName').classList.add('invalid');
+    try {
+      const st = await api('/api/styles', { method: 'POST', body: { name, description: $('#nsDesc').value, skill: $('#nsSkill').value.trim(), repo: $('#nsRepo').value.trim(), prompt: $('#nsPrompt').value } });
+      for (const [inp, kind] of [['#nsImg', 'image'], ['#nsVid', 'video']]) { const file = $(inp).files[0]; if (file) await api(`/api/styles/${st.id}/upload?kind=${kind}&name=${encodeURIComponent(file.name)}`, { method: 'POST', body: file }); }
+      await loadStyles(); f.style = st.id; d.close(); renderNew(); toast('✓ ' + name);
+    } catch (e) { toast(e.message); }
+  };
+}
+async function loadStyles() { S.styles = await api('/api/styles').catch(() => []); }
+
+// ---------------- kurulum ----------------
+async function loadSetup() {
+  S.setup = await api('/api/setup').catch(() => null);
+  $('#setupDot').hidden = !S.setup || S.setup.ready;
+  return S.setup;
+}
+const setupLogs = {};
+async function renderSetup() {
+  S.job = null; setNav('setup');
+  const su = await loadSetup(); if (!su) return;
+  const name = it => it.id.startsWith('skill:') ? [`${t('items.skill')[0]}: ${L(it.name)}`, t('items.skill')[1]] : t('items.' + it.id);
+  const req = su.items.filter(i => i.required), done = req.filter(i => i.ok).length;
+  const action = it => {
+    if (it.ok && it.id !== 'claudeAuth') return '';
+    const m = it.install?.mode;
+    if (it.id === 'claudeAuth') return `<button class="btn sm" data-test>${icon('refresh')} ${esc(t('testConn'))}</button>${!it.ok ? `<button class="btn primary sm" data-inst="claudeAuth">${icon('user')} ${esc(t('signIn'))}</button>` : ''}`;
+    if (it.running) return `<button class="btn sm" disabled><span class="spin"></span> ${esc(t('installing'))}</button>`;
+    if (m === 'link') return `<a class="btn primary sm" href="${esc(it.install.url)}" target="_blank" rel="noopener">${icon('download')} ${esc(t('openDownload'))}</a>`;
+    if (m === 'auto' || m === 'terminal') return `<button class="btn primary sm" data-inst="${esc(it.id)}">${icon('download')} ${esc(t('install'))}</button>`;
+    return '';
+  };
+  main(`<section class="hero compact"><h1>${esc(t('setupTitle'))}</h1><p>${esc(t('setupSub'))}</p></section>
+    <section class="card"><div class="row" style="margin-bottom:18px">
+        <div class="ring-prog small-ring" style="--p:${Math.round(done / req.length * 100)}"><span>${done}/${req.length}</span></div>
+        <div><h3>${esc(su.ready ? t('setupReady') : t('setupNotReady'))}</h3></div><div class="spacer"></div>
+        <button class="btn sm" id="recheck">${icon('refresh')} ${esc(t('recheck'))}</button>
+        ${su.items.some(i => !i.ok && i.install?.mode === 'auto') ? `<button class="btn primary sm" id="instAll">${icon('download')} ${esc(t('installAll'))}</button>` : ''}
+      </div>
+      <div class="setup-list">${su.items.map(it => { const [n, d] = name(it); const st = it.id === 'claudeAuth' && it.state === 'testing' ? 'run' : it.ok ? 'ok' : it.required ? 'bad' : 'warn'; return `
+        <div class="setup-item ${st}" data-item="${esc(it.id)}">
+          <span class="st">${st === 'run' ? '<span class="spin"></span>' : icon(it.ok ? 'check' : it.required ? 'x' : 'alert')}</span>
+          <div class="txt"><b>${esc(n)}</b> <span class="opt-tag">${esc(it.required ? t('required2') : t('optional2'))}</span><p>${esc(d)}${it.detail ? ` · <code>${esc(it.detail)}</code>` : ''}</p>
+            <pre class="log" ${setupLogs[it.id] ? '' : 'hidden'}>${esc((setupLogs[it.id] || []).slice(-14).join('\n'))}</pre></div>
+          <div class="row">${action(it)}</div>
+        </div>`; }).join('')}</div>
+    </section>`);
+  $('#recheck').onclick = renderSetup;
+  $('#instAll') && ($('#instAll').onclick = async () => { await api('/api/setup/install-all', { method: 'POST', body: {} }); setTimeout(renderSetup, 400); });
+  $$('[data-test]').forEach(b => b.onclick = async () => { b.disabled = true; b.innerHTML = '<span class="spin"></span>'; await api('/api/setup/test', { method: 'POST', body: {} }); renderSetup(); });
+  $$('[data-inst]').forEach(b => b.onclick = async () => {
+    const r = await api('/api/setup/install', { method: 'POST', body: { id: b.dataset.inst } });
+    if (r.mode === 'terminal') toast(r.manual ? r.command : t('terminalOpened'));
+    if (r.mode === 'link') window.open(r.url, '_blank');
+    setTimeout(renderSetup, 300);
+  });
+  localStorage.setItem('setupSeen', '1');
+  if (su.items.find(i => i.id === 'claudeAuth')?.state === 'unknown' && su.items.find(i => i.id === 'claude')?.ok && !renderSetup.tested) {
+    renderSetup.tested = true; api('/api/setup/test', { method: 'POST', body: {} }).then(() => location.hash === '#setup' && renderSetup());
+    setTimeout(() => location.hash === '#setup' && renderSetup(), 300);
+  }
+}
+function onSetupEvent(e) {
+  (setupLogs[e.id] ||= []).push(e.line);
+  const box = $(`[data-item="${CSS.escape(e.id)}"] .log`);
+  if (box) { box.hidden = false; box.textContent = setupLogs[e.id].slice(-14).join('\n'); box.scrollTop = box.scrollHeight; }
+  if (e.done) { toast((e.ok ? '✓ ' : '✗ ') + e.id); if (location.hash === '#setup') renderSetup(); else loadSetup(); }
+}
+
 // ---------------- yeni video ----------------
 function renderNew() {
   S.job = null; setNav('new');
-  const s = S.status, f = S.form ||= { mode: 'topic', topic: '', ref: '', platforms: ['youtube', 'instagram', 'tiktok'], langs: getLang() === 'en' ? ['en', 'tr'] : [getLang(), 'en'].filter((v, i, a) => a.indexOf(v) === i), videoLangs: [getLang()], duration: 45, notes: '', cta: s.config.cta || '' };
+  const s = S.status, f = S.form ||= { style: 'yumurta-kafa', mode: 'topic', topic: '', ref: '', platforms: ['youtube', 'instagram', 'tiktok'], langs: getLang() === 'en' ? ['en', 'tr'] : [getLang(), 'en'].filter((v, i, a) => a.indexOf(v) === i), videoLangs: [getLang()], duration: 45, notes: '', cta: s.config.cta || '' };
   const modes = [['topic', 'wand', t('modeTopic')], ['link', 'link', t('modeLink')], ['repo', 'github', t('modeRepo')]];
   const plats = Object.fromEntries(Object.entries(s.platforms).map(([k, v]) => [k, `${pi(k)} ${esc(v)}`]));
   main(`
     <section class="hero">${HERO_ART}<h1>${esc(t('heroTitle'))}</h1><p>${esc(t('heroSub'))}</p>
       <button class="btn white" id="heroGo">${icon('sparkle')} ${esc(t('heroCta'))} ${icon('arrow')}</button></section>
+    ${S.setup && !S.setup.ready ? `<div class="note warn row">${icon('alert')} <b>${esc(t('setupBanner'))}</b><div class="spacer"></div><a class="btn sm" href="#setup">${icon('wrench')} ${esc(t('openSetup'))}</a></div>` : ''}
+    <section class="card"><div class="sec"><span class="n">${icon('sparkle')}</span>
+      <div class="h"><h3>${esc(t('styleStep'))}</h3><p>${esc(t('styleSub'))}</p></div>
+      <div class="b"><div class="styles" id="styleGrid">${styleCards(f.style)}</div></div></div></section>
     <div class="pills" role="tablist">${modes.map(([k, ic, l]) => `<button class="pill ${f.mode === k ? 'on' : ''}" data-mode="${k}">${icon(ic)}${esc(l)}</button>`).join('')}</div>
     <section class="card" id="form">
       ${f.mode !== 'topic' ? `<div class="sec"><span class="n">${icon(f.mode === 'repo' ? 'github' : 'link')}</span>
@@ -148,7 +259,7 @@ function renderNew() {
     f.platforms = multiVals('platforms'); f.langs = multiVals('langs'); f.videoLangs = multiVals('videoLangs');
     f.duration = Number($('[data-single="duration"]').dataset.value || f.duration);
   };
-  bindMulti($('#main'), save); bindSingle($('#main'), save);
+  bindMulti($('#main'), save); bindSingle($('#main'), save); bindStyleCards(f);
   $('#topic').oninput = e => { $('#cnt').textContent = e.target.value.length; e.target.classList.remove('invalid'); save(); };
   $$('[data-mode]').forEach(b => b.onclick = () => { save(); f.mode = b.dataset.mode; renderNew(); setTimeout(() => $('#ref')?.focus(), 50); });
   $('#heroGo').onclick = () => { $('#form').scrollIntoView({ behavior: 'smooth' }); $('#topic').focus({ preventScroll: true }); };
@@ -520,6 +631,7 @@ function openLive() { $('#live').classList.remove('collapsed'); }
 function initLive() {
   const es = new EventSource('/api/live'); let last = 0;
   es.addEventListener('frame', e => { $('#liveImg').src = 'data:image/jpeg;base64,' + e.data; $('#liveEmpty').hidden = true; last = Date.now(); });
+  es.addEventListener('setup', e => onSetupEvent(JSON.parse(e.data)));
   es.addEventListener('log', e => {
     const msg = JSON.parse(e.data), log = $('#liveLog');
     log.textContent = (log.textContent + '\n' + msg).trim().split('\n').slice(-60).join('\n'); log.scrollTop = log.scrollHeight;
@@ -535,7 +647,7 @@ async function route() {
   const h = location.hash.slice(1) || 'new';
   const q = new URLSearchParams(h.includes('=') ? h : '');
   if (q.get('job')) return openJob(q.get('job'), q.get('tab')).catch(() => { location.hash = 'projects'; });
-  ({ projects: renderProjects, models: renderModelsPage, settings: renderSettings, help: renderHelp }[h.split('&')[0]] || renderNew)();
+  ({ projects: renderProjects, models: renderModelsPage, settings: renderSettings, help: renderHelp, setup: renderSetup }[h.split('&')[0]] || renderNew)();
 }
 
 async function init() {
@@ -548,6 +660,8 @@ async function init() {
   $('#search').oninput = () => { loadJobs(); if (location.hash.startsWith('#projects')) renderProjects(); else if ($('#search').value) location.hash = 'projects'; };
   applyI18n(); setTheme(document.documentElement.dataset.theme);
   await loadStatus();
+  await Promise.all([loadStyles(), loadSetup()]);
+  if (S.setup && !S.setup.ready && !localStorage.getItem('setupSeen') && !location.hash) location.hash = 'setup';
   initLive();
   window.addEventListener('hashchange', route);
   await loadJobs(); await route();

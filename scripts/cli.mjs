@@ -20,8 +20,8 @@ const bold = s => c(1, s), dim = s => c(2, s), green = s => c(32, s), red = s =>
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // ---------- arguments (English first; Turkish aliases) ----------
-const CMD_ALIAS = { yardim: 'help', yeni: 'new', liste: 'list', durum: 'status', metinler: 'texts', kapak: 'cover', paylas: 'share', modeller: 'models', kullanim: 'usage', arayuz: 'ui', dur: 'stop' };
-const FLAG_ALIAS = { diller: 'langs', 'video-dilleri': 'video-langs', platformlar: 'platforms', sure: 'duration', notlar: 'notes', sablon: 'template', izle: 'watch', dil: 'lang', burada: 'here', zaman: 'at', otomatik: 'auto', izin: 'allow', profil: 'preset', lider: 'leader', yeniden: 'regenerate' };
+const CMD_ALIAS = { yardim: 'help', yeni: 'new', liste: 'list', durum: 'status', metinler: 'texts', kapak: 'cover', paylas: 'share', modeller: 'models', kullanim: 'usage', arayuz: 'ui', dur: 'stop', stiller: 'styles', kurulum: 'doctor' };
+const FLAG_ALIAS = { diller: 'langs', 'video-dilleri': 'video-langs', platformlar: 'platforms', sure: 'duration', notlar: 'notes', sablon: 'template', izle: 'watch', dil: 'lang', burada: 'here', zaman: 'at', otomatik: 'auto', izin: 'allow', profil: 'preset', lider: 'leader', yeniden: 'regenerate', stil: 'style' };
 const argv = process.argv.slice(2);
 let cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
 cmd = CMD_ALIAS[cmd] || cmd;
@@ -72,6 +72,7 @@ ${bold('Commands')}
       --video-langs en              Voice-over languages       (default: en)
       --platforms youtube,instagram,tiktok,facebook,x,linkedin
       --duration 45                 30–65 s
+      --style <id>                  Video style (see: styles; default: yumurta-kafa)
       --notes "<text>"   --cta "<link>"   --template (quick template instead of Claude)
   ${cyan('list')}                           All jobs
   ${cyan('status')} <id> [--watch]           Progress; --watch follows it live
@@ -84,6 +85,8 @@ ${bold('Commands')}
   ${cyan('models')} [--preset economy|balanced|quality] [--leader opus]
                                     Leader model and task routing
   ${cyan('usage')} [<id>]                    Which model was used how much, for what
+  ${cyan('styles')}                         Available video styles
+  ${cyan('doctor')} [--install]               Check requirements; --install installs what is missing
   ${cyan('ui')}                             Open the web UI
   ${cyan('stop')}                           Stop the background panel server
 
@@ -107,7 +110,7 @@ async function run() {
       if (topic.length < 3) throw new Error('A story or topic is required:  npm run cli -- new "topic"');
       const job = await api('/api/jobs', { method: 'POST', body: {
         topic, ref: flags.ref, langs: list(flags.langs), videoLangs: list(flags['video-langs']),
-        platforms: list(flags.platforms), duration: flags.duration, notes: flags.notes, cta: flags.cta } });
+        platforms: list(flags.platforms), duration: flags.duration, style: flags.style, notes: flags.notes, cta: flags.cta } });
       console.log(green('✓ job created: ') + bold(job.id));
       console.log(dim(`  captions: ${job.langs.join(', ')} · voice: ${job.videoLangs.join(', ')} · platforms: ${job.platforms.join(', ')} · ${job.duration} s`));
       await api(`/api/jobs/${job.id}/texts`, { method: 'POST', body: { mode: flags.template || !st.claude ? 'template' : 'claude' } });
@@ -224,6 +227,24 @@ async function run() {
         console.log(`${bold(r.model.padEnd(20))} ${violet('█'.repeat(Math.max(1, Math.round(r.pct / 4))))} ${r.pct}%  ${dim(`in ${fmt(r.input + r.cacheWrite)} · out ${fmt(r.output)}`)}`);
         console.log(dim('   ' + Object.keys(r.tasks).join(', ')));
       }
+      break;
+    }
+    case 'styles': {
+      for (const st of await api('/api/styles')) console.log(`${bold(st.id.padEnd(16))} ${st.name.en}${st.installed ? '' : red('  (not installed — npm run cli -- doctor --install)')}\n  ${dim(st.description.en)}`);
+      break;
+    }
+    case 'doctor': {
+      if (flags.install) {
+        const r = await api('/api/setup/install-all', { method: 'POST', body: {} });
+        console.log(dim('• installing: ' + (r.queued.join(', ') || 'nothing')));
+        for (let i = 0; i < 900 && r.queued.length; i++) { await sleep(2000); const s2 = await api('/api/setup'); if (!s2.items.some(x => x.running)) break; }
+      }
+      let su = await api('/api/setup');
+      if (su.items.find(x => x.id === 'claudeAuth')?.state === 'unknown' && su.items.find(x => x.id === 'claude')?.ok) {
+        process.stderr.write(dim('• testing the Claude connection…\n')); await api('/api/setup/test', { method: 'POST', body: {} }); su = await api('/api/setup');
+      }
+      for (const it of su.items) console.log(`${it.ok ? green('✓') : it.required ? red('✗') : c(33, '!')} ${it.id.padEnd(22)} ${dim(it.detail || '')}${!it.ok && it.install?.mode === 'terminal' ? dim('\n    run: ' + it.install.cmd) : ''}${!it.ok && it.install?.mode === 'link' ? dim('\n    download: ' + it.install.url) : ''}`);
+      console.log(su.ready ? green('\nAll required items are ready.') : red('\nSome required items are missing.') + dim(' Try: npm run cli -- doctor --install  (Claude sign-in: run `claude` once)'));
       break;
     }
     case 'ui': {

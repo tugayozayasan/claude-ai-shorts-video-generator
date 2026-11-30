@@ -12,6 +12,8 @@ import { LANGS, PLATFORMS, buildTextPrompt, templateTexts, normalizeTexts } from
 import { MODEL_CHOICES, AGENT_MODELS, PRESETS, TASKS, writeAgents, routingTable, leaderInstructions, sessionUsage, addHeadlessUsage, summarize } from './lib/models.mjs';
 import { findFfmpeg, notify, revealFolder } from './lib/platform.mjs';
 import * as B from './lib/browser.mjs';
+import { listStyles, getStyle, skillDir, previewVideo, createStyle, savePreview, deleteStyle, STYLES_DIR } from './lib/styles.mjs';
+import { checks as setupChecks, install as setupInstall, testClaude, setupEvents, isRunning } from './lib/setup.mjs';
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 loadDotEnv(path.join(ROOT, '.env'));
@@ -37,7 +39,9 @@ const DEFAULTS = {
 const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
 const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
 const config = () => { const c = readJson(CONFIG, {}); return { ...DEFAULTS, ...c, routing: { ...DEFAULTS.routing, ...(c.routing || {}) } }; };
-const skillPath = () => process.env.YUMURTA_SKILL || config().skillPath || path.join(os.homedir(), '.claude/skills/yumurta-stili');
+const skillOverride = () => process.env.YUMURTA_SKILL || config().skillPath || '';
+const skillPath = () => skillOverride() || path.join(os.homedir(), '.claude/skills/yumurta-stili');
+const jobSkill = job => skillDir(getStyle(job.style || 'yumurta-kafa', skillOverride()) || { id: 'yumurta-kafa', skill: 'yumurta-stili' }, skillOverride()) || skillPath();
 writeAgents(ROOT, config().routing);
 
 // ---------------- yardımcılar ----------------
@@ -124,12 +128,15 @@ function allUsage() {
 
 // ---------------- Claude video istemi ----------------
 function videoPrompt(job, d) {
-  const cfg = config(), SKILL = skillPath();
+  const cfg = config(), SKILL = jobSkill(job);
+  const style = getStyle(job.style || 'yumurta-kafa', skillOverride());
+  const styleName = style?.name?.en || job.style || 'yumurta-kafa';
   return `Video paneli işi: ${job.id}
 İş klasörü: ${d}
 İş tanımı: ${path.join(d, 'job.json')}
 
-Görev: "yumurta-stili" skill'ini (${SKILL}) kullanarak bu işin videosunu üret. Önce SKILL.md ve STIL_KITABI.md'yi oku; skill'deki "Physical logic checklist" ve "Gotchas" maddelerindeki hataları tekrar etme. Hikâyeyi skill'in stories/ klasöründe yeni bir hikâye olarak kur (ad: ${job.id}).
+Görev: "${styleName}" stilinde, bu stilin skill'ini (${SKILL}) kullanarak bu işin videosunu üret. Önce skill'in SKILL.md dosyasını ve anlattığı stil belgelerini oku; skill'deki kontrol listelerindeki hataları tekrar etme. Hikâyeyi skill'in kendi düzeninde yeni bir hikâye olarak kur (ad: ${job.id}).
+${style?.prompt ? `Stil notu: ${style.prompt}\n` : ''}
 
 Konu / hikâye: ${job.topic}
 ${job.ref ? `Referans kaynak: ${job.ref}\n- GitHub reposu ise klonla, stil ve kurallarını analiz et; video linki ise indir, kare ve ses analizi yap (yalnızca ÇALIŞMA malzemesi: yeniden yükleme, adını anma).` : 'Referans kaynak yok: skill\'in kendi stilini kullan.'}
@@ -208,14 +215,40 @@ const server = http.createServer(async (req, res) => {
       return send(res, 200, r);
     }
     if (p === '/api/shutdown' && req.method === 'POST') { send(res, 200, { ok: true }); setTimeout(() => process.exit(0), 100); return; }
+    // ---- styles ----
+    if (p === '/api/styles' && req.method === 'GET') return send(res, 200, listStyles(skillOverride()));
+    if (p === '/api/styles' && req.method === 'POST') { const b = await json(req); if (!String(b.name || '').trim()) return send(res, 400, { error: 'Name required' }); return send(res, 201, createStyle(b)); }
+    const sm = p.match(/^\/api\/styles\/([\w-]+)(?:\/(\w+))?$/);
+    if (sm) {
+      const st = getStyle(sm[1], skillOverride());
+      if (!st) return send(res, 404, { error: 'no style' });
+      if (sm[2] === 'poster') return st.hasImage ? serveFile(req, res, path.join(STYLES_DIR, st.id, st.preview.image)) : send(res, 404, {});
+      if (sm[2] === 'video') { const v = previewVideo(st, skillOverride()); return v ? serveFile(req, res, v) : send(res, 404, {}); }
+      if (sm[2] === 'upload' && req.method === 'POST') { savePreview(st.id, url.searchParams.get('kind'), url.searchParams.get('name') || '', await body(req)); return send(res, 200, getStyle(st.id, skillOverride())); }
+      if (!sm[2] && req.method === 'DELETE') { deleteStyle(st.id); return send(res, 200, { ok: true }); }
+      return send(res, 200, st);
+    }
+    // ---- setup ----
+    if (p === '/api/setup' && req.method === 'GET') {
+      const items = setupChecks(skillOverride()).map(c => ({ ...c, running: isRunning(c.id) }));
+      return send(res, 200, { items, platform: process.platform, ready: items.filter(i => i.required).every(i => i.ok) });
+    }
+    if (p === '/api/setup/test' && req.method === 'POST') return send(res, 200, await testClaude());
+    if (p === '/api/setup/install' && req.method === 'POST') { const { id } = await json(req); return send(res, 200, await setupInstall(id, skillOverride())); }
+    if (p === '/api/setup/install-all' && req.method === 'POST') {
+      const todo = setupChecks(skillOverride()).filter(c => !c.ok && c.install?.mode === 'auto');
+      (async () => { for (const c of todo) { await new Promise(r => { const on = e => { if (e.id === c.id && e.done) { setupEvents.off('setup', on); r(); } }; setupEvents.on('setup', on); setupInstall(c.id, skillOverride()).then(x => { if (!x.started) { setupEvents.off('setup', on); r(); } }); }); } })();
+      return send(res, 202, { queued: todo.map(c => c.id) });
+    }
     if (p === '/api/usage') return send(res, 200, { models: allUsage(), routing: routingTable(config()) });
     if (p === '/api/live') {
       res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
       const onF = f => res.write(`event: frame\ndata: ${f}\n\n`);
       const onL = l => res.write(`event: log\ndata: ${JSON.stringify(l)}\n\n`);
-      B.events.on('frame', onF); B.events.on('log', onL);
+      const onS = e => res.write(`event: setup\ndata: ${JSON.stringify(e)}\n\n`);
+      B.events.on('frame', onF); B.events.on('log', onL); setupEvents.on('setup', onS);
       const ping = setInterval(() => res.write(': ping\n\n'), 15000);
-      req.on('close', () => { B.events.off('frame', onF); B.events.off('log', onL); clearInterval(ping); });
+      req.on('close', () => { B.events.off('frame', onF); B.events.off('log', onL); setupEvents.off('setup', onS); clearInterval(ping); });
       return;
     }
     if (p === '/api/browser' && req.method === 'POST') {
@@ -244,6 +277,7 @@ const server = http.createServer(async (req, res) => {
         platforms: pick(inp.platforms, PLATFORMS, ['youtube', 'instagram', 'tiktok']),
         langs: pick(inp.langs, LANGS, ['en']), videoLangs: pick(inp.videoLangs, LANGS, ['en']),
         duration: Math.min(65, Math.max(30, Number(inp.duration) || 45)), createdAt: new Date().toISOString(),
+        style: getStyle(String(inp.style || ''), skillOverride()) ? String(inp.style) : 'yumurta-kafa',
       };
       writeJson(path.join(jobDir(id), 'job.json'), job);
       fs.mkdirSync(path.join(jobDir(id), 'out'), { recursive: true });
@@ -261,7 +295,7 @@ const server = http.createServer(async (req, res) => {
       if (!act && req.method === 'PATCH') {
         const patch = await json(req);
         const base = readJson(path.join(d, 'job.json'));
-        for (const k of ['topic', 'ref', 'notes', 'cta', 'platforms', 'langs', 'videoLangs', 'duration', 'shareVideo']) if (k in patch) base[k] = patch[k];
+        for (const k of ['topic', 'ref', 'notes', 'cta', 'platforms', 'langs', 'videoLangs', 'duration', 'shareVideo', 'style']) if (k in patch) base[k] = patch[k];
         writeJson(path.join(d, 'job.json'), base); return send(res, 200, loadJob(id));
       }
       if (act === 'usage') return send(res, 200, jobUsage(id));
@@ -296,7 +330,7 @@ const server = http.createServer(async (req, res) => {
         u.sessions.push({ id: sessionId, cwd: ROOT, leader: cfg.leaderModel, at: new Date().toISOString() }); writeJson(path.join(d, 'usage.json'), u);
         writeJson(path.join(d, 'status.json'), { stage: 'basladi', percent: 2, message: `Claude Code başlatıldı (lider: ${cfg.leaderModel}).`, log: [], tasks: [] });
         const { launch } = await json(req);
-        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [skillPath(), d], sessionId, promptFile: pf };
+        const run = { cwd: ROOT, model: cfg.leaderModel, addDirs: [jobSkill(job), d], sessionId, promptFile: pf };
         if (launch === false) return send(res, 200, { prompt, ...run });   // konsol modu: CLI kendi terminalinde çalıştırır
         const r = await openClaudeTerminal({ ...run, title: `Video: ${job.title}` });
         return send(res, 200, { prompt, ...r });

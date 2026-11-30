@@ -10,7 +10,7 @@
 
 Videolar yumurta kafa çizim stilinde üretilir. Panel **tarayıcıda (localhost arayüzü)** ya da **terminalde (konsol/CLI)** çalışır; yapay zekâ işini **Claude Code** yapar.
 
-[Özellikler](#-özellikler) · [Kurulum](#-kurulum) · [Claude bağlantısı](#-claude-bağlantısı-zorunlu) · [Arayüz](#️-arayüzle-kullanım) · [Konsol](#️-konsoldan-kullanım) · [Modeller](#-lider-model-ve-düşük-kullanım) · [SSS](#-sık-sorulanlar)
+[Özellikler](#-özellikler) · [Hızlı başlangıç](#-hızlı-başlangıç--teknik-bilgi-gerekmez) · [Stiller](#-stiller) · [Kurulum](#-kurulum-elle) · [Claude bağlantısı](#-claude-bağlantısı-zorunlu) · [Arayüz](#️-arayüzle-kullanım) · [Konsol](#️-konsoldan-kullanım) · [Modeller](#-lider-model-ve-düşük-kullanım) · [SSS](#-sık-sorulanlar)
 
 <img src="docs/screenshots/tr/01-new-video.jpg" alt="Yeni video ekranı" width="100%">
 
@@ -29,6 +29,8 @@ Videolar yumurta kafa çizim stilinde üretilir. Panel **tarayıcıda (localhost
 | 🚀 **Paylaşım ve planlama** | Platformları Chrome'da sekme sekme açar, videoyu yükler ve metni doldurur. İstersen paylaşımı ileri bir saate **planlar**. |
 | 👑 **Lider model** | Opus planlar ve son kararı verir. Kullanımı düşük tutmak için mekanik işleri Sonnet ve Haiku'ya devreder. Panelde **hangi modelin yüzde kaç kullanıldığı ve hangi işi yaptığı** görünür. |
 | 🎨 **Arayüz** | Koyu, açık ve **Türk** teması; 7 arayüz dili (EN, TR, AR, DE, FR, ES, ID). |
+| 🎨 **Stiller** | Video için bir stil seçersin. Her stil kartında örnek bir görsel ve örnek videoyu oynatan bir ▶ düğmesi var. Kendi stillerini de ekleyebilirsin. |
+| 🧰 **Kurulum sihirbazı** | Bütün gereksinimleri kontrol eder, eksikleri tek tıkla kurar ve Claude bağlantısını test eder. |
 | ⌨️ **Konsol** | Arayüzdeki her şey `npm run cli` komutlarıyla da yapılabilir. |
 
 <table>
@@ -48,7 +50,79 @@ Videolar yumurta kafa çizim stilinde üretilir. Panel **tarayıcıda (localhost
 
 ---
 
-## 📦 Kurulum
+## 🚀 Hızlı başlangıç — teknik bilgi gerekmez
+
+1. Projeyi indir: GitHub'da **Code → Download ZIP**'e bas ve ZIP'i aç. git kullanıyorsan `git clone` da olur.
+2. Bilgisayarına uygun başlatma dosyasına **çift tıkla**:
+
+   | Bilgisayar | Dosya |
+   |---|---|
+   | 🍎 macOS | `start-mac.command` |
+   | 🪟 Windows | `start-windows.bat` |
+   | 🐧 Linux | `start-linux.sh` |
+
+   Node.js yoksa başlatıcı onu kurar (macOS'ta Homebrew, Windows'ta winget ile). Kuramazsa indirme sayfasını açar.
+3. Panel tarayıcıda **Kurulum** sayfasında açılır. Bütün gereksinimler kontrol edilir; **Eksiklerin hepsini kur**'a, ardından Claude'u bağlamak için **Giriş yap**'a bas.
+4. Zorunlu maddelerin hepsi yeşil olunca **Yeni video** sayfasına geç.
+
+> 🍎 macOS'ta `start-mac.command` dosyasını ilk açtığında "tanımlanamayan geliştirici" uyarısı çıkabilir. Dosyaya sağ tıkla → **Aç** → **Aç**. Bunu yalnızca bir kez yapman gerekir.
+
+<img src="docs/screenshots/tr/08-setup.jpg" alt="Kurulum sihirbazı" width="100%">
+
+**Kurulum sayfasının kontrol ettikleri**
+
+- Node.js ve panelin paketleri
+- Claude Code ve giriş yapılıp yapılmadığı (tek tıkla test edilir)
+- Git, ffmpeg, Python
+- Stil skill'leri ve ses araçları
+- Google Chrome (opsiyonel)
+
+Her madde üç yoldan biriyle kurulur:
+
+- **Kur** düğmesi kurulumu orada yapar; günlüğü panelde izlersin.
+- Şifre isteyen kurulumlar (örneğin Linux'ta `sudo apt-get`) bir terminal penceresi açar.
+- Otomatik kurulamayanlar için indirme sayfası açılır.
+
+Aynı kontrolün konsol karşılığı:
+
+```bash
+npm run cli -- kurulum             # kontrol et
+npm run cli -- kurulum --install   # eksikleri kur
+```
+
+---
+
+## 🎨 Stiller
+
+Her video bir **stilde** üretilir. Stili **Yeni video** sayfasında seçersin; stil kartındaki ▶ düğmesi örnek videoyu oynatır.
+
+<table><tr>
+<td width="50%"><img src="docs/screenshots/tr/09-style-picker.jpg" alt="Stil seçici"><br><sub>Örnek görselli stil kartları</sub></td>
+<td width="50%"><img src="docs/screenshots/tr/10-style-preview.jpg" alt="Stil önizleme"><br><sub>▶ örnek videoyu oynatır</sub></td>
+</tr></table>
+
+**Hazır gelen stil:** 🥚 **Yumurta kafa** ([yumurta-stili](https://github.com/kodlaciz/yumurta-stili)): doygun bir 3B dünyada düz beyaz yumurta kafalı karakterler.
+
+**Stil ekleme.** Stil, Claude'a o görünüşü nasıl üreteceğini öğreten bir Claude Code **skill**'idir: içinde `SKILL.md` bulunan bir klasör. Panelde **Yeni video → Stil ekle** ile eklersin. Bir ad, skill (`~/.claude/skills` altındaki klasör adı, tam yol ya da tek tıkla kurulum için bir git reposu), örnek bir görsel ve istersen örnek bir video verirsin.
+
+Elle de ekleyebilirsin: `styles/<id>/style.json` dosyasını oluştur.
+
+```json
+{
+  "name": { "en": "Paper cut", "tr": "Kâğıt kesik" },
+  "description": { "en": "…", "tr": "…" },
+  "skill": "paper-cut-skill",
+  "repo": "https://github.com/sen/paper-cut-skill.git",
+  "preview": { "image": "poster.jpg", "video": "preview.mp4" },
+  "prompt": "Claude için ek talimat (opsiyonel)"
+}
+```
+
+Konsoldan: `npm run cli -- stiller` stilleri listeler, `npm run cli -- yeni "konu" --stil paper-cut` o stili kullanır.
+
+---
+
+## 📦 Kurulum (elle)
 
 ### Gerekenler
 

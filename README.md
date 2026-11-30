@@ -10,7 +10,7 @@
 
 The videos use the egg-head cartoon style. The tool runs **in your browser on localhost (web UI)** or **in the terminal (CLI)**, and the AI work is done by **Claude Code**.
 
-[Features](#-features) · [Install](#-install) · [Connect Claude](#-connect-claude-required) · [Web UI](#️-web-ui) · [Terminal (CLI)](#️-terminal-cli) · [Models](#-leader-model--low-usage) · [FAQ](#-faq)
+[Features](#-features) · [Quick start](#-quick-start--no-tech-skills-needed) · [Styles](#-styles) · [Install](#-install) · [Connect Claude](#-connect-claude-required) · [Web UI](#️-web-ui) · [Terminal (CLI)](#️-terminal-cli) · [Models](#-leader-model--low-usage) · [FAQ](#-faq)
 
 <img src="docs/screenshots/en/01-new-video.jpg" alt="New video screen" width="100%">
 
@@ -29,6 +29,8 @@ The videos use the egg-head cartoon style. The tool runs **in your browser on lo
 | 🚀 **Posting & scheduling** | The panel opens each platform in Chrome, uploads the video and fills in the text. You can also **schedule** a post for later. |
 | 👑 **Leader model** | Opus plans and decides; routine work goes to Sonnet and Haiku to keep usage low. The panel shows **which model used what share and did which task**. |
 | 🎨 **Interface** | Dark, light and **Turkish** themes; 7 UI languages (EN, TR, AR, DE, FR, ES, ID). |
+| 🎨 **Styles** | Choose a style for your video; each style card has a sample image and a ▶ button that plays a sample video. You can add your own styles. |
+| 🧰 **Setup wizard** | Checks every requirement, installs what is missing with one click, and tests the Claude connection. |
 | ⌨️ **Terminal mode** | Everything in the UI can also be done with `npm run cli` commands. |
 
 <table>
@@ -48,7 +50,79 @@ The videos use the egg-head cartoon style. The tool runs **in your browser on lo
 
 ---
 
-## 📦 Install
+## 🚀 Quick start — no tech skills needed
+
+1. Download the project: on GitHub press **Code → Download ZIP**, then unzip it. If you use git, `git clone` works too.
+2. **Double-click** the starter file for your computer:
+
+   | Computer | File |
+   |---|---|
+   | 🍎 macOS | `start-mac.command` |
+   | 🪟 Windows | `start-windows.bat` |
+   | 🐧 Linux | `start-linux.sh` |
+
+   If Node.js is missing, the starter installs it (with Homebrew on macOS or winget on Windows). If it can't, it opens the download page.
+3. The panel opens on the **Setup** page in your browser. Every requirement is checked; press **Install everything missing**, then **Sign in** to connect Claude.
+4. When all the required items are green, go to **New video**.
+
+> 🍎 On macOS, the first time you open `start-mac.command`, macOS may say it is from an unidentified developer. Right-click the file → **Open** → **Open**. You only need to do this once.
+
+<img src="docs/screenshots/en/08-setup.jpg" alt="Setup wizard" width="100%">
+
+**What the Setup page checks**
+
+- Node.js and the panel's packages
+- Claude Code, and whether you are signed in (test with one click)
+- Git, ffmpeg, Python
+- The style skills and the voice tools
+- Google Chrome (optional)
+
+Each item is installed in one of three ways:
+
+- **Install** runs right there, and you watch the log in the panel.
+- Items that need your password (for example `sudo apt-get` on Linux) open a terminal window.
+- Anything that can't be installed automatically opens its download page.
+
+Terminal version of the same check:
+
+```bash
+npm run cli -- doctor             # check
+npm run cli -- doctor --install   # install what is missing
+```
+
+---
+
+## 🎨 Styles
+
+Every video is made in a **style**. Pick one on the **New video** page; the ▶ button on a style card plays a sample video.
+
+<table><tr>
+<td width="50%"><img src="docs/screenshots/en/09-style-picker.jpg" alt="Style picker"><br><sub>Style cards with a sample image</sub></td>
+<td width="50%"><img src="docs/screenshots/en/10-style-preview.jpg" alt="Style preview"><br><sub>▶ plays a sample video</sub></td>
+</tr></table>
+
+**Built-in:** 🥚 **Egg-head** ([yumurta-stili](https://github.com/kodlaciz/yumurta-stili)): flat white egg-head characters in a saturated 3D world.
+
+**Adding a style.** A style is a Claude Code **skill**, a folder with a `SKILL.md` that teaches Claude how to make that look. Add one with **New video → Add style** in the panel: give a name, the skill (a folder name in `~/.claude/skills`, an absolute path, or a git repo for one-click install), a sample image and an optional sample video.
+
+You can also add one by hand: create `styles/<id>/style.json`.
+
+```json
+{
+  "name": { "en": "Paper cut", "tr": "Kâğıt kesik" },
+  "description": { "en": "…", "tr": "…" },
+  "skill": "paper-cut-skill",
+  "repo": "https://github.com/you/paper-cut-skill.git",
+  "preview": { "image": "poster.jpg", "video": "preview.mp4" },
+  "prompt": "Extra instructions for Claude (optional)"
+}
+```
+
+From the terminal: `npm run cli -- styles` lists the styles, and `npm run cli -- new "topic" --style paper-cut` uses one.
+
+---
+
+## 📦 Install (manual)
 
 ### Requirements
 
@@ -317,6 +391,10 @@ macOS, Linux and Windows. The video session opens in Terminal on macOS, in the f
 
 ```
 server.mjs               HTTP server + API (127.0.0.1 only)
+start-*.command/.bat/.sh  double-click starters (macOS / Windows / Linux)
+styles/<id>/style.json   video styles (name, skill, sample image / video)
+lib/setup.mjs            requirement checks + one-click installs
+lib/styles.mjs           style registry
 scripts/cli.mjs          terminal mode
 scripts/setup.mjs        setup / environment check
 scripts/screenshots.mjs  README screenshots

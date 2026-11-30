@@ -17,6 +17,7 @@
         <span class="brand-name"><b>AsanTEK</b><small>Digital</small></span>
       </a>
       <nav class="nav">
+        <a href="#setup" data-nav="setup"><i data-ic="wrench"></i><span data-i="navSetup">Setup</span><em id="setupDot" hidden>!</em></a>
         <a href="#new" data-nav="new"><i data-ic="play"></i><span data-i="navNew">Yeni video</span></a>
         <a href="#projects" data-nav="projects"><i data-ic="folder"></i><span data-i="navProjects">Projelerim</span><em id="projCount"></em></a>
         <a href="#models" data-nav="models"><i data-ic="cpu"></i><span data-i="s7">Modeller</span></a>
@@ -93,6 +94,13 @@
       <button class="btn primary" value="yes" data-i="allowOnce">İzin ver</button>
     </div>
   </dialog>
+
+  <dialog id="videoDlg" class="video-dlg">
+    <div class="row"><b id="videoTitle"></b><div class="spacer"></div><button class="icon-btn tiny" value="close" onclick="this.closest('dialog').close()">✕</button></div>
+    <video id="videoEl" controls playsinline></video>
+  </dialog>
+
+  <dialog id="styleDlg"></dialog>
 
   <div id="toast" class="toast"></div>
   <script type="module" src="/app.js"></script>

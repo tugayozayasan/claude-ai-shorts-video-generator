@@ -24,7 +24,13 @@ async function shot(dir, name, { theme = 'dark', hash = 'new', lang, before } = 
   await page.reload({ waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#main > *'); await sleep(1200);
   if (before) { await page.evaluate(before); await sleep(500); }
-  await page.evaluate(() => document.querySelector('#live')?.classList.add('collapsed'));
+  await page.evaluate(() => {
+    document.querySelector('#live')?.classList.add('collapsed');
+    document.querySelectorAll('#main > .note.warn').forEach(n => n.remove());             // local "setup not finished" banner
+    document.querySelectorAll('.setup-item code').forEach(c => c.remove());                // local paths
+    document.querySelectorAll('.setup-item p').forEach(p => { p.textContent = p.textContent.replace(/\s·\s*$/, ''); });
+    const dot = document.querySelector('#setupDot'); if (dot) dot.hidden = true;
+  });
   fs.mkdirSync(path.join(OUT, dir), { recursive: true });
   await page.screenshot({ path: path.join(OUT, dir, name + '.jpg'), type: 'jpeg', quality: 86 });
   console.log('✓', dir, name);
@@ -44,6 +50,9 @@ for (const [lang, demo] of Object.entries(SETS)) {
   await shot(lang, '05-publish', { lang, hash: `job=${id}&tab=share` });
   await shot(lang, '06-models', { lang, hash: 'models', theme: 'light' });
   await shot(lang, '07-turkish-theme', { lang, theme: 'turk' });
+  await shot(lang, '08-setup', { lang, hash: 'setup' });
+  await shot(lang, '09-style-picker', { lang, before: () => { window.scrollTo(0, 230); } });
+  await shot(lang, '10-style-preview', { lang, before: async () => { window.scrollTo(0, 230); document.querySelector('[data-play]')?.click(); await new Promise(r => setTimeout(r, 2500)); } });
   await fetch(`${BASE}/api/jobs/${id}`, { method: 'DELETE' });
 }
 await browser.close();
