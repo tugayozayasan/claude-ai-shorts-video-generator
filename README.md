@@ -307,6 +307,8 @@ Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. T
 ## 👑 Leader model & low usage
 
 
+**Videos I like (quality targets).** In **Settings → Videos I like**, add videos of yours that came out well. The panel makes a 12-frame contact sheet of each and measures brightness, saturation and the share of dark frames. Every new job gets those sheets as the visual target, plus composition rules: mostly medium and wide shots, visible sky and light source, and night or interior scenes still bright. After each render an agent runs `node scripts/kalite.mjs out/<lang>.mp4 --style <id>`. A video is not finished until it prints `GEÇTİ` (passed). Sheets live in `refs/`, which is gitignored.
+
 **Minimum preset (default).** Opus 5.5 leads at low effort and acts only as a manager: it writes the script and shot list, briefs the agents and gives final approval. It never runs commands, opens code or views single frames itself. Haiku 4.5 agents do research, timing, audio, frame checks and status notes; Sonnet 4.5 writes scene code. Agents also run at low effort and report in at most 100 words. Independent jobs run in parallel, with at most one fix round.
 
 **Saver preset.** Opus writes only `PLAN.md` (script, shot list, a brief for every agent, acceptance checks) in one short headless run. Then Sonnet 5 carries out the plan at medium effort, with Haiku 5.5 helpers. The prompt also enforces a usage budget: short command output, no frame-by-frame viewing by the leader, at most two fix rounds, short agent reports, and no browser screenshots. If `ELEVENLABS_API_KEY` is in `.env`, the voice-over uses the API instead of the browser. The target is about 3–5% of a weekly quota per video.

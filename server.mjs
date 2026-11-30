@@ -14,6 +14,7 @@ import { findFfmpeg, notify, revealFolder } from './lib/platform.mjs';
 import * as B from './lib/browser.mjs';
 import * as OC from './lib/ownchrome.mjs';
 import { localVideoSkills, helperSkillsPrompt, helperSkillDirs } from './lib/skills.mjs';
+import { listRefs, addRef, removeRef, refsPrompt } from './lib/refs.mjs';
 import { listStyles, getStyle, skillDir, previewVideo, createStyle, savePreview, deleteStyle, STYLES_DIR } from './lib/styles.mjs';
 import { checks as setupChecks, install as setupInstall, testClaude, setupEvents, isRunning } from './lib/setup.mjs';
 
@@ -147,7 +148,9 @@ PLAN.md içeriği (kısa ve net, toplam 1500 kelimeyi geçme):
 2. Çekim listesi: sahne no, süre, set, karakterler, kamera hareketi, ışık, SFX.
 3. Ajan brifleri: sahne-kurucu, ses-iscisi, kare-kontrol (ve gerekirse arastirmaci) için ayrı ayrı, kendi başına anlaşılır brif: amaç, dosya yolları, skill'den uyulacak kurallar, çıktı, kabul ölçütü, yapılmayacaklar.
 4. Kapak: en güçlü an (sahne no + saniye) ve kapak başlığı (en çok 4 kelime).
-5. Riskler: bu stilde sık yapılan 3 hata ve nasıl önleneceği.`;
+5. Riskler: bu stilde sık yapılan 3 hata ve nasıl önleneceği.
+
+${refsPrompt(job.style || 'yumurta-kafa', d)}`;
 }
 function voiceLine(job, d) {
   const v = job.voice || {};
@@ -185,6 +188,8 @@ KULLANIM BÜTÇESİ (zorunlu; hedef: bir video, haftalık kotanın %3-5'i):
 - Tarayıcı ekran görüntüsü çok pahalıdır: Chrome'da screenshot yerine find / get_page_text / read_page kullan; screenshot yalnızca takılınca.
 - Aynı dosyayı iki kez okuma; değiştirdiğin dosyayı doğrulamak için baştan okuma.
 ${planLine(d)}
+
+${refsPrompt(job.style || 'yumurta-kafa', d)}
 
 ${helperSkillsPrompt(SKILL)}
 
@@ -280,6 +285,19 @@ const server = http.createServer(async (req, res) => {
     // ---- styles ----
     if (p === '/api/styles' && req.method === 'GET') return send(res, 200, listStyles(skillOverride()));
     if (p === '/api/skills' && req.method === 'GET') return send(res, 200, localVideoSkills());
+    if (p === '/api/refs' && req.method === 'GET') return send(res, 200, listRefs(url.searchParams.get('style') || '').map(({ sheet, ...r }) => r));
+    if (p === '/api/refs/img' && req.method === 'GET') {
+      const r = listRefs(url.searchParams.get('style') || '').find(x => x.id === url.searchParams.get('id'));
+      if (!r || !fs.existsSync(r.sheet)) return send(res, 404, { error: 'yok' });
+      res.writeHead(200, { 'content-type': 'image/jpeg' }); return fs.createReadStream(r.sheet).pipe(res);
+    }
+    if (p === '/api/refs' && req.method === 'POST') {
+      const style = url.searchParams.get('style') || 'yumurta-kafa', name = path.basename(url.searchParams.get('name') || 'video.mp4');
+      const tmp = path.join(os.tmpdir(), `vp-ref-${Date.now()}${path.extname(name).replace(/[^.\w]/g, '') || '.mp4'}`);
+      fs.writeFileSync(tmp, await body(req));
+      try { return send(res, 200, await addRef(style, tmp, name.replace(/\.[^.]+$/, ''))); } catch (e) { return send(res, 400, { error: e.message }); } finally { fs.rmSync(tmp, { force: true }); }
+    }
+    if (p === '/api/refs' && req.method === 'DELETE') { removeRef(url.searchParams.get('style') || 'yumurta-kafa', url.searchParams.get('id') || ''); return send(res, 200, { ok: true }); }
     if (p === '/api/styles' && req.method === 'POST') { const b = await json(req); if (!String(b.name || '').trim()) return send(res, 400, { error: 'Name required' }); return send(res, 201, createStyle(b)); }
     const sm = p.match(/^\/api\/styles\/([\w-]+)(?:\/(\w+))?$/);
     if (sm) {

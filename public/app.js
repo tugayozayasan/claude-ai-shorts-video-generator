@@ -663,6 +663,7 @@ function renderSettings() {
       <label class="fld">${esc(t('houseRules'))}<textarea id="cfgRules" rows="6" placeholder="${esc(t('houseRulesPh'))}">${esc(c.houseRules)}</textarea></label>
       <label class="fld">${esc(t('defVoice'))}<input type="text" id="cfgVoice" value="${esc(c.voiceName || '')}" placeholder="${esc(t('vsNamePh'))}"></label>
       <div class="fld">${esc(t('elKey'))}<div class="row" style="gap:8px"><input type="password" id="elKey" autocomplete="off" placeholder="${esc(s.elevenKey ? t('elKeySet') : 'sk_…')}" style="flex:1"><button class="btn sm" id="elKeySave">${esc(t('save'))}</button>${s.elevenKey ? `<button class="btn sm danger" id="elKeyDel">✕</button>` : ''}</div><span class="small muted">${esc(t('elKeyHint'))}</span></div>
+      <div class="fld">${esc(t('refVids'))}<span class="small muted">${esc(t('refVidsHint'))}</span><div id="refList" class="ref-list"></div><label class="btn sm" style="align-self:flex-start">${icon('upload')} ${esc(t('refAdd'))}<input type="file" id="refFile" accept="video/*" multiple hidden></label></div>
       <div class="fld">${esc(t('localSkills'))}<div id="localSkills" class="small muted">…</div></div>
       <label class="fld">${esc(t('skillPath'))}<input type="text" id="cfgSkill" value="${esc(c.skillPath)}" placeholder="${esc(s.skillPath)}"></label>
       <div class="row end"><button class="btn primary" id="cfgSave">${icon('check')} ${esc(t('save'))}</button></div>
@@ -680,6 +681,10 @@ function renderSettings() {
   const saveKey = async k => { try { await api('/api/elevenlabs/key', { method: 'POST', body: { key: k } }); await loadStatus(); toast('✓ ' + t('saved')); renderSettings(); } catch (e) { toast(e.message); } };
   $('#elKeySave').onclick = () => { const k = $('#elKey').value.trim(); if (k) saveKey(k); };
   $('#elKeyDel') && ($('#elKeyDel').onclick = () => saveKey(''));
+  const refsLoad = () => api('/api/refs').then(list => { $('#refList').innerHTML = list.length ? list.map(r => `<figure><img src="/api/refs/img?style=${encodeURIComponent(r.style)}&id=${encodeURIComponent(r.id)}" alt=""><figcaption><b>${esc(r.name)}</b> · ${esc(t('refStats')(r.luma, r.sat, r.darkPct))} <button class="btn sm danger" data-refdel="${esc(r.id)}" data-refstyle="${esc(r.style)}">✕</button></figcaption></figure>`).join('') : `<p class="small muted">${esc(t('refNone'))}</p>`;
+    $$('[data-refdel]').forEach(b => b.onclick = () => api(`/api/refs?style=${encodeURIComponent(b.dataset.refstyle)}&id=${encodeURIComponent(b.dataset.refdel)}`, { method: 'DELETE' }).then(refsLoad)); }).catch(() => {});
+  refsLoad();
+  $('#refFile').onchange = async e => { for (const f of e.target.files) { toast(t('refWorking')(f.name)); try { const r = await fetch(`/api/refs?style=yumurta-kafa&name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }); if (!r.ok) throw new Error((await r.json()).error); } catch (er) { toast(er.message); } } refsLoad(); };
   api('/api/skills').then(list => { $('#localSkills').innerHTML = list.length ? `<p style="margin:0 0 6px">${esc(t('localSkillsHint'))}</p>` + list.map(k => `<div class="row" style="gap:8px"><span class="pdot done"></span><b>${esc(k.id)}</b>${k.engine ? `<span class="mtag">engine</span>` : ''}${k.tools.length ? `<span class="mtag">${k.tools.length} tools</span>` : ''}</div>`).join('') : esc(t('noLocalSkills')); }).catch(() => {});
   $$('[data-cm]').forEach(b => b.onclick = async () => { S.status.config = await api('/api/config', { method: 'POST', body: { chromeMode: b.dataset.cm } }); await loadStatus(); $('#live').hidden = b.dataset.cm !== 'panel'; renderSettings(); });
   $('#loginBtn2').onclick = async () => { const r = await api('/api/claude/login', { method: 'POST', body: {} }); toast(r.manual ? r.command : '🔑'); };

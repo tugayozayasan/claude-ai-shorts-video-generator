@@ -429,3 +429,8 @@ dialog { overflow-x: hidden; } dialog input[type=file] { max-width: 100%; font-s
 .voice-box .vlabel { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
 .voice-box input[type=text] { background: var(--card); }
 .voice-box p { margin: 0; }
+
+.ref-list{display:flex;flex-direction:column;gap:10px;margin:8px 0}
+.ref-list figure{margin:0}
+.ref-list img{width:100%;max-width:600px;border-radius:8px;display:block}
+.ref-list figcaption{font-size:12px;margin-top:4px;display:flex;gap:8px;align-items:center}
