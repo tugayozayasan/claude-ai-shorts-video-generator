@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="tr" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Yumurta Kafa Video Stüdyosu · AsanTek Digital</title>
+  <link rel="icon" href="/assets/favicon.png">
+  <link rel="stylesheet" href="/app.css">
+  <script>document.documentElement.dataset.theme = localStorage.getItem('theme') || 'dark';</script>
+</head>
+<body>
+  <div class="shell">
+    <!-- sol menü -->
+    <aside class="side">
+      <a class="brand" href="#new" aria-label="AsanTek Digital">
+        <img src="/assets/apple-touch-icon.png" alt="" class="brand-mark">
+        <span class="brand-name"><b>AsanTEK</b><small>Digital</small></span>
+      </a>
+      <nav class="nav">
+        <a href="#new" data-nav="new"><i data-ic="play"></i><span data-i="navNew">Yeni video</span></a>
+        <a href="#projects" data-nav="projects"><i data-ic="folder"></i><span data-i="navProjects">Projelerim</span><em id="projCount"></em></a>
+        <a href="#models" data-nav="models"><i data-ic="cpu"></i><span data-i="s7">Modeller</span></a>
+        <a href="#settings" data-nav="settings"><i data-ic="gear"></i><span data-i="settings">Ayarlar</span></a>
+        <a href="#help" data-nav="help"><i data-ic="help"></i><span data-i="navHelp">Yardım</span></a>
+      </nav>
+      <div class="recent">
+        <h6 data-i="recent">Son projeler</h6>
+        <ul id="jobList"></ul>
+      </div>
+      <div class="promo">
+        <div class="promo-egg"></div>
+        <p data-i="promo">Hayal ettiğin videoyu şimdi oluştur!</p>
+        <a class="btn primary sm" href="#new"><span data-i="start">Başlayalım</span> <i data-ic="arrow"></i></a>
+      </div>
+      <div class="side-foot">
+        <a href="https://asantekdigital.com" target="_blank" rel="noopener"><b>AsanTek Digital</b></a>
+        <small>Tugay Özay ASAN</small>
+        <a class="site" href="https://asantekdigital.com" target="_blank" rel="noopener"><i data-ic="globe"></i> asantekdigital.com</a>
+      </div>
+    </aside>
+
+    <!-- içerik -->
+    <div class="content">
+      <header class="topbar">
+        <button class="icon-btn only-mobile" id="menuBtn" aria-label="Menü"><i data-ic="menu"></i></button>
+        <label class="search"><i data-ic="search"></i><input id="search" type="search" data-iph="searchPh" placeholder="Proje ara…"></label>
+        <div class="spacer"></div>
+        <div id="health" class="health"></div>
+        <div class="dd" id="langDd">
+          <button class="icon-btn" id="langBtn" aria-haspopup="true"><i data-ic="globe"></i><span id="langCode">TR</span></button>
+          <div class="pop" id="langPop" role="menu"></div>
+        </div>
+        <div class="dd" id="themeDd">
+          <button class="icon-btn" id="themeBtn" aria-haspopup="true" data-ititle="theme"><i data-ic="sun" id="themeIc"></i></button>
+          <div class="pop" id="themePop" role="menu">
+            <button data-theme-btn="light"><i data-ic="sun"></i><span data-i="light">Açık</span></button>
+            <button data-theme-btn="dark"><i data-ic="moon"></i><span data-i="dark">Koyu</span></button>
+            <button data-theme-btn="turk"><i data-ic="crescent"></i><span data-i="turk">Türk</span></button>
+          </div>
+        </div>
+        <span class="avatar" title="AsanTek Digital">AT</span>
+      </header>
+
+      <main id="main"></main>
+
+      <footer class="foot">
+        © <span id="year"></span> <a href="https://asantekdigital.com" target="_blank" rel="noopener">AsanTek Digital</a> &amp; Tugay Özay ASAN · <span data-i="footer">Tüm hakları saklıdır.</span>
+      </footer>
+    </div>
+  </div>
+
+  <!-- canlı Chrome -->
+  <section id="live" class="live collapsed" aria-live="polite">
+    <header>
+      <span class="dot"></span><strong data-i="liveChrome">Canlı Chrome</strong>
+      <span id="liveState" class="muted small"></span>
+      <div class="spacer"></div>
+      <button class="btn tiny" id="chromeOpen" data-i="openChrome">Chrome'u aç</button>
+      <button class="icon-btn tiny" id="liveToggle" aria-label="Aç/kapat"><i data-ic="chev"></i></button>
+    </header>
+    <div class="live-body">
+      <div class="screen"><img id="liveImg" alt=""><div id="liveEmpty" class="muted small" data-i="waiting">Chrome kapalı</div></div>
+      <pre id="liveLog" class="log"></pre>
+    </div>
+  </section>
+
+  <dialog id="consent">
+    <div class="dlg-ic"><i data-ic="chrome"></i></div>
+    <h3 data-i="consentTitle">Chrome erişim izni</h3>
+    <p data-i="consentBody"></p>
+    <div class="row end">
+      <button class="btn ghost" value="no" data-i="notNow">Şimdi değil</button>
+      <button class="btn primary" value="yes" data-i="allowOnce">İzin ver</button>
+    </div>
+  </dialog>
+
+  <div id="toast" class="toast"></div>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

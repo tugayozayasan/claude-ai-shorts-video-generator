@@ -1,0 +1,20 @@
+{
+  "name": "yumurta-kafa-video-panel",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Claude ile çalışan yerel video üretim paneli: yumurta kafa stili Shorts, çok dilli SEO metinleri, kapak, ChatGPT ve planlı paylaşım. AsanTek Digital & Tugay Özay ASAN.",
+  "scripts": {
+    "start": "node server.mjs",
+    "setup": "node scripts/setup.mjs",
+    "check": "node scripts/setup.mjs --check"
+  },
+  "dependencies": {
+    "puppeteer-core": "^23.11.1"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "license": "MIT",
+  "author": "AsanTek Digital & Tugay Özay ASAN (https://asantekdigital.com)"
+}

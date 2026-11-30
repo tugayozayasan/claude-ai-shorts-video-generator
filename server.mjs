@@ -1,0 +1,369 @@
+// server.mjs — Yumurta Kafa Video Paneli (localhost). Bağımlılık: yalnızca puppeteer-core.
+// Çalıştır:  npm start   →  http://localhost:4747
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { execFile } from 'node:child_process';
+import { findClaude, runClaude, extractJson, openClaudeTerminal, isLoginError } from './lib/claude.mjs';
+import { LANGS, PLATFORMS, buildTextPrompt, templateTexts, normalizeTexts } from './lib/texts.mjs';
+import { MODEL_CHOICES, AGENT_MODELS, PRESETS, TASKS, writeAgents, routingTable, leaderInstructions, sessionUsage, addHeadlessUsage, summarize } from './lib/models.mjs';
+import { findFfmpeg, notify, revealFolder } from './lib/platform.mjs';
+import * as B from './lib/browser.mjs';
+
+const ROOT = path.dirname(fileURLToPath(import.meta.url));
+loadDotEnv(path.join(ROOT, '.env'));
+const PUB = path.join(ROOT, 'public');
+const JOBS = path.resolve(ROOT, process.env.JOBS_DIR || 'jobs');
+const CONFIG = path.join(ROOT, 'config.json');
+const PORT = Number(process.env.PORT || 4747);
+fs.mkdirSync(JOBS, { recursive: true });
+
+function loadDotEnv(f) {
+  if (!fs.existsSync(f)) return;
+  for (const line of fs.readFileSync(f, 'utf8').split('\n')) {
+    const m = line.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/);
+    if (m && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
+  }
+}
+
+// ---------------- ayarlar ----------------
+const DEFAULTS = {
+  chromeConsent: false, cta: '', houseRules: '', skillPath: '',
+  leaderModel: 'opus', routing: Object.fromEntries(TASKS.filter(t => t.agent).map(t => [t.key, t.model])),
+};
+const readJson = (f, d = null) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return d; } };
+const writeJson = (f, v) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, JSON.stringify(v, null, 2)); };
+const config = () => { const c = readJson(CONFIG, {}); return { ...DEFAULTS, ...c, routing: { ...DEFAULTS.routing, ...(c.routing || {}) } }; };
+const skillPath = () => process.env.YUMURTA_SKILL || config().skillPath || path.join(os.homedir(), '.claude/skills/yumurta-stili');
+writeAgents(ROOT, config().routing);
+
+// ---------------- yardımcılar ----------------
+// ilk cümle; "Hz.", "Dr." gibi kısaltmalarda (≤3 harf) bölme
+const titleOf = s => (s.split('\n')[0].split(/(?<=[^\s.!?]{4,}[.!?])\s/)[0] || s).trim().slice(0, 80);
+const jobDir = id => path.join(JOBS, String(id).replace(/[^\w-]/g, ''));
+const slug = s => s.toLocaleLowerCase('tr').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ö/g, 'o').replace(/ş/g, 's').replace(/ü/g, 'u')
+  .normalize('NFKD').replace(/[^\w\s-]/g, '').trim().split(/\s+/).slice(0, 5).join('-').slice(0, 40) || 'video';
+
+function loadJob(id) {
+  const d = jobDir(id);
+  const job = readJson(path.join(d, 'job.json'));
+  if (!job) return null;
+  job.status = readJson(path.join(d, 'status.json'), { stage: 'bekliyor', percent: 0, message: '' });
+  job.texts = readJson(path.join(d, 'texts.json'));
+  job.share = readJson(path.join(d, 'share.json'), { history: [], schedule: null });
+  job.files = listFiles(d);
+  return job;
+}
+function listFiles(d) {
+  const videos = new Set(), covers = new Set();
+  const walk = (dir, rel, depth) => {
+    if (!fs.existsSync(dir)) return;
+    for (const f of fs.readdirSync(dir)) {
+      const p = path.join(dir, f), r = rel ? `${rel}/${f}` : f;
+      if (fs.statSync(p).isDirectory()) { if (depth < 2) walk(p, r, depth + 1); continue; }
+      if (/\.(mp4|mov|webm)$/i.test(f) && !/_x0\.5|qa/i.test(f)) videos.add(r);
+      else if (/^(kapak|cover)/i.test(f) && /\.(png|jpe?g|webp)$/i.test(f)) covers.add(r);
+    }
+  };
+  walk(d, '', 0);
+  const mtime = r => fs.statSync(path.join(d, r)).mtimeMs;
+  return { videos: [...videos], covers: [...covers].sort((a, b) => mtime(b) - mtime(a)) };
+}
+const send = (res, code, b, type = 'application/json; charset=utf-8') => {
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+  res.end(typeof b === 'string' || Buffer.isBuffer(b) ? b : JSON.stringify(b));
+};
+const body = req => new Promise((res, rej) => {
+  const chunks = []; let n = 0;
+  req.on('data', c => { n += c.length; if (n > 800e6) { rej(new Error('dosya çok büyük')); req.destroy(); } chunks.push(c); });
+  req.on('end', () => res(Buffer.concat(chunks)));
+  req.on('error', rej);
+});
+const json = async req => JSON.parse((await body(req)).toString() || '{}');
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.mp4': 'video/mp4', '.mov': 'video/quicktime', '.webm': 'video/webm', '.md': 'text/markdown; charset=utf-8' };
+
+function serveFile(req, res, file) {
+  if (!fs.existsSync(file) || fs.statSync(file).isDirectory()) return send(res, 404, { error: 'yok' });
+  const type = MIME[path.extname(file).toLowerCase()] || 'application/octet-stream';
+  const size = fs.statSync(file).size;
+  const range = req.headers.range?.match(/bytes=(\d*)-(\d*)/);
+  if (range) {
+    const start = Number(range[1] || 0), end = range[2] ? Number(range[2]) : size - 1;
+    res.writeHead(206, { 'Content-Type': type, 'Content-Range': `bytes ${start}-${end}/${size}`, 'Accept-Ranges': 'bytes', 'Content-Length': end - start + 1 });
+    return fs.createReadStream(file, { start, end }).pipe(res);
+  }
+  res.writeHead(200, { 'Content-Type': type, 'Content-Length': size, 'Accept-Ranges': 'bytes' });
+  fs.createReadStream(file).pipe(res);
+}
+
+// ---------------- model kullanımı ----------------
+function jobUsage(id) {
+  const d = jobDir(id);
+  const u = readJson(path.join(d, 'usage.json'), { headless: {}, sessions: [] });
+  const acc = JSON.parse(JSON.stringify(u.headless || {}));
+  for (const s of u.sessions || []) sessionUsage(s.cwd, s.id, acc);
+  return { models: summarize(acc), sessions: u.sessions || [] };
+}
+function allUsage() {
+  const acc = {};
+  for (const id of fs.readdirSync(JOBS)) {
+    const u = readJson(path.join(JOBS, id, 'usage.json'));
+    if (!u) continue;
+    for (const [m, v] of Object.entries(u.headless || {})) {
+      const a = acc[m] ||= { input: 0, output: 0, cacheWrite: 0, cacheRead: 0, cost: 0, tasks: {} };
+      for (const k of ['input', 'output', 'cacheWrite', 'cacheRead', 'cost']) a[k] += v[k] || 0;
+      for (const [t, n] of Object.entries(v.tasks || {})) a.tasks[t] = (a.tasks[t] || 0) + n;
+    }
+    for (const s of u.sessions || []) sessionUsage(s.cwd, s.id, acc);
+  }
+  return summarize(acc);
+}
+
+// ---------------- Claude video istemi ----------------
+function videoPrompt(job, d) {
+  const cfg = config(), SKILL = skillPath();
+  return `Video paneli işi: ${job.id}
+İş klasörü: ${d}
+İş tanımı: ${path.join(d, 'job.json')}
+
+Görev: "yumurta-stili" skill'ini (${SKILL}) kullanarak bu işin videosunu üret. Önce SKILL.md ve STIL_KITABI.md'yi oku; skill'deki "Physical logic checklist" ve "Gotchas" maddelerindeki hataları tekrar etme. Hikâyeyi skill'in stories/ klasöründe yeni bir hikâye olarak kur (ad: ${job.id}).
+
+Konu / hikâye: ${job.topic}
+${job.ref ? `Referans kaynak: ${job.ref}\n- GitHub reposu ise klonla, stil ve kurallarını analiz et; video linki ise indir, kare ve ses analizi yap (yalnızca ÇALIŞMA malzemesi: yeniden yükleme, adını anma).` : 'Referans kaynak yok: skill\'in kendi stilini kullan.'}
+Video dilleri: ${job.videoLangs.map(l => `${l} (${LANGS[l]})`).join(', ')} — her dil için ayrı seslendirme + altyazı, aynı story.js (dil başına bir mp4).
+Hedef süre: ${job.duration} sn. Ek notlar: ${job.notes || '—'}
+${cfg.houseRules ? `\nKULLANICININ SABİT KURALLARI:\n${cfg.houseRules}\n` : ''}
+${leaderInstructions(cfg)}
+
+İLERLEME BİLDİRİMİ (panel bunu canlı gösterir) — her aşamada şu dosyayı güncelle:
+${path.join(d, 'status.json')}
+{"stage":"arastirma|senaryo|ses|sahne|kareler|kontrol|ses-miksi|final|bitti|hata","percent":0-100,"message":"kısa açıklama","log":["..."],"tasks":[{"task":"...","agent":"...","model":"...","at":"ISO"}]}
+
+ÇIKTILAR:
+- Senaryo: ${path.join(d, 'SCRIPT.md')} (kaynaklarla)
+- Videolar: ${path.join(d, 'out')}/<dil>.mp4 (son hâli)
+- QA kontak sayfası: ${path.join(d, 'out')}/qa.jpg
+- En iyi 3 kapak karesi: ${path.join(d, 'out')}/kapak-kare-1.png … (yüz net, %35-60 yükseklikte)
+Bitince status.json'u {"stage":"bitti","percent":100} yap. Sosyal medya metinlerini panel üretiyor; sen videoya odaklan.`;
+}
+
+// ---------------- paylaşım + zamanlayıcı ----------------
+async function runShare(job, platforms, lang, auto) {
+  const d = jobDir(job.id);
+  const video = job.shareVideo || job.files.videos.find(v => v.endsWith(`/${lang}.mp4`)) || job.files.videos[0];
+  if (!video) throw new Error('Paylaşılacak video yok.');
+  const cover = job.files.covers[0] && path.join(d, job.files.covers[0]);
+  const results = {};
+  for (const p of platforms) {
+    const t = job.texts?.texts?.[lang]?.[p] || {};
+    results[p] = await B.sharePlatform(p, { video: path.join(d, video), cover, title: t.title, description: t.description || job.topic, auto });
+  }
+  const share = readJson(path.join(d, 'share.json'), { history: [], schedule: null });
+  share.history.unshift({ at: new Date().toISOString(), lang, platforms, auto, results });
+  writeJson(path.join(d, 'share.json'), share);
+  return results;
+}
+setInterval(async () => {
+  for (const id of fs.readdirSync(JOBS)) {
+    const f = path.join(JOBS, id, 'share.json');
+    const s = readJson(f);
+    if (!s?.schedule || s.schedule.done || new Date(s.schedule.at) > new Date()) continue;
+    s.schedule.done = true; writeJson(f, s);
+    const job = loadJob(id);
+    try { await runShare(job, s.schedule.platforms, s.schedule.lang, s.schedule.auto); notify(`Planlı paylaşım açıldı: ${job.title}`); }
+    catch (e) { notify(`Planlı paylaşım hatası: ${e.message}`); }
+  }
+}, 30_000);
+
+// ---------------- rotalar ----------------
+const textJobs = new Map();   // id -> 'running' | Error
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://${req.headers.host}`);
+  const p = decodeURIComponent(url.pathname);
+  const m = p.match(/^\/api\/jobs\/([\w-]+)(?:\/(\w[\w-]*))?$/);
+  try {
+    if (p === '/api/status') {
+      const cfg = config();
+      return send(res, 200, {
+        claude: !!findClaude(), chrome: !!B.findChrome(), browserOpen: B.isOpen(), ffmpeg: !!findFfmpeg(),
+        skill: fs.existsSync(path.join(skillPath(), 'SKILL.md')), skillPath: skillPath(), platform: process.platform,
+        config: { ...cfg }, langs: LANGS, platforms: Object.fromEntries(Object.entries(PLATFORMS).map(([k, v]) => [k, v.name])),
+        models: { choices: MODEL_CHOICES, agentModels: AGENT_MODELS, presets: PRESETS, tasks: routingTable(cfg) },
+      });
+    }
+    if (p === '/api/config' && req.method === 'POST') {
+      let patch = await json(req);
+      if (patch.preset && PRESETS[patch.preset]) patch = { ...PRESETS[patch.preset], preset: patch.preset };
+      const c = { ...readJson(CONFIG, {}), ...patch };
+      if (patch.routing) c.routing = { ...config().routing, ...patch.routing };
+      writeJson(CONFIG, c); writeAgents(ROOT, config().routing);
+      return send(res, 200, config());
+    }
+    if (p === '/api/claude/login' && req.method === 'POST') {
+      const r = await openClaudeTerminal({ cwd: ROOT, promptFile: null, title: 'Claude Code — giriş' });
+      return send(res, 200, r);
+    }
+    if (p === '/api/usage') return send(res, 200, { models: allUsage(), routing: routingTable(config()) });
+    if (p === '/api/live') {
+      res.writeHead(200, { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' });
+      const onF = f => res.write(`event: frame\ndata: ${f}\n\n`);
+      const onL = l => res.write(`event: log\ndata: ${JSON.stringify(l)}\n\n`);
+      B.events.on('frame', onF); B.events.on('log', onL);
+      const ping = setInterval(() => res.write(': ping\n\n'), 15000);
+      req.on('close', () => { B.events.off('frame', onF); B.events.off('log', onL); clearInterval(ping); });
+      return;
+    }
+    if (p === '/api/browser' && req.method === 'POST') {
+      const { action, url: u } = await json(req);
+      if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
+      if (action === 'open') await B.ensureBrowser();
+      if (action === 'close') await B.closeBrowser();
+      if (action === 'goto' && /^https:\/\//.test(u)) await B.openUrl(u);
+      return send(res, 200, { browserOpen: B.isOpen() });
+    }
+    if (p === '/api/jobs' && req.method === 'GET') {
+      const list = fs.readdirSync(JOBS).map(loadJob).filter(Boolean)
+        .map(j => ({ id: j.id, title: j.title, createdAt: j.createdAt, stage: j.status.stage, percent: j.status.percent, hasTexts: !!j.texts, videos: j.files.videos.length }))
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+      return send(res, 200, list);
+    }
+    if (p === '/api/jobs' && req.method === 'POST') {
+      const inp = await json(req);
+      const topic = String(inp.topic || '').trim();
+      if (topic.length < 3) return send(res, 400, { error: 'Hikâye / konu zorunlu.' });
+      const pick = (arr, dict, def) => { const v = (arr || []).filter(x => dict[x]); return v.length ? v : def; };
+      const id = `${new Date().toISOString().slice(0, 10)}-${slug(topic)}-${crypto.randomBytes(2).toString('hex')}`;
+      const job = {
+        id, title: titleOf(topic), topic, ref: String(inp.ref || '').trim(), notes: String(inp.notes || '').trim(),
+        cta: String(inp.cta ?? config().cta ?? '').trim(),
+        platforms: pick(inp.platforms, PLATFORMS, ['youtube', 'instagram', 'tiktok']),
+        langs: pick(inp.langs, LANGS, ['tr']), videoLangs: pick(inp.videoLangs, LANGS, ['tr']),
+        duration: Math.min(65, Math.max(30, Number(inp.duration) || 45)), createdAt: new Date().toISOString(),
+      };
+      writeJson(path.join(jobDir(id), 'job.json'), job);
+      fs.mkdirSync(path.join(jobDir(id), 'out'), { recursive: true });
+      return send(res, 201, loadJob(id));
+    }
+    if (m) {
+      const [, id, act] = m; const d = jobDir(id);
+      const job = loadJob(id);
+      if (!job) return send(res, 404, { error: 'iş yok' });
+      if (!act && req.method === 'GET') {
+        const tr = textJobs.get(id);
+        return send(res, 200, { ...job, textRun: tr instanceof Error ? { error: tr.message, login: !!tr.login } : tr || null });
+      }
+      if (!act && req.method === 'DELETE') { fs.rmSync(d, { recursive: true, force: true }); return send(res, 200, { ok: true }); }
+      if (!act && req.method === 'PATCH') {
+        const patch = await json(req);
+        const base = readJson(path.join(d, 'job.json'));
+        for (const k of ['topic', 'ref', 'notes', 'cta', 'platforms', 'langs', 'videoLangs', 'duration', 'shareVideo']) if (k in patch) base[k] = patch[k];
+        writeJson(path.join(d, 'job.json'), base); return send(res, 200, loadJob(id));
+      }
+      if (act === 'usage') return send(res, 200, jobUsage(id));
+      // açıklama + hashtag üretimi (routing.seo modeliyle)
+      if (act === 'texts' && req.method === 'POST') {
+        const { mode } = await json(req);
+        if (mode === 'template' || !findClaude()) {
+          writeJson(path.join(d, 'texts.json'), normalizeTexts(templateTexts(job), job));
+          return send(res, 200, loadJob(id));
+        }
+        if (textJobs.get(id) === 'running') return send(res, 202, { running: true });
+        textJobs.set(id, 'running');
+        const model = config().routing.seo || 'sonnet';
+        runClaude(buildTextPrompt(job), { cwd: d, model, fallback: 'sonnet' })
+          .then(out => {
+            writeJson(path.join(d, 'texts.json'), { ...normalizeTexts(extractJson(String(out.result)), job), model });
+            const u = readJson(path.join(d, 'usage.json'), { headless: {}, sessions: [] });
+            addHeadlessUsage(u.headless, out, 'SEO metinleri + hashtag'); writeJson(path.join(d, 'usage.json'), u);
+            textJobs.delete(id);
+          })
+          .catch(e => { if (isLoginError(e.message)) e.login = true; textJobs.set(id, e); if (!fs.existsSync(path.join(d, 'texts.json'))) writeJson(path.join(d, 'texts.json'), normalizeTexts(templateTexts(job), job)); });
+        return send(res, 202, { running: true });
+      }
+      if (act === 'texts' && req.method === 'PUT') { writeJson(path.join(d, 'texts.json'), await json(req)); return send(res, 200, { ok: true }); }
+      // video üretimi: lider modelle Claude Code'u terminalde başlat
+      if (act === 'video' && req.method === 'POST') {
+        const cfg = config();
+        const prompt = videoPrompt(job, d);
+        const pf = path.join(d, 'claude-istem.txt'); fs.writeFileSync(pf, prompt);
+        const sessionId = crypto.randomUUID();
+        const u = readJson(path.join(d, 'usage.json'), { headless: {}, sessions: [] });
+        u.sessions.push({ id: sessionId, cwd: ROOT, leader: cfg.leaderModel, at: new Date().toISOString() }); writeJson(path.join(d, 'usage.json'), u);
+        writeJson(path.join(d, 'status.json'), { stage: 'basladi', percent: 2, message: `Claude Code başlatıldı (lider: ${cfg.leaderModel}).`, log: [], tasks: [] });
+        const r = await openClaudeTerminal({ cwd: ROOT, promptFile: pf, title: `Video: ${job.title}`, model: cfg.leaderModel, addDirs: [skillPath(), d], sessionId });
+        return send(res, 200, { prompt, ...r });
+      }
+      if (act === 'prompt') return send(res, 200, { prompt: videoPrompt(job, d) });
+      if (act === 'status' && req.method === 'POST') { writeJson(path.join(d, 'status.json'), await json(req)); return send(res, 200, { ok: true }); }
+      if (act === 'upload' && req.method === 'POST') {
+        const name = path.basename(url.searchParams.get('name') || 'video.mp4').replace(/[^\w.\-]/g, '_');
+        const target = url.searchParams.get('kind') === 'cover' ? path.join(d, `kapak-yuklenen-${Date.now()}${path.extname(name) || '.png'}`) : path.join(d, 'out', name);
+        fs.mkdirSync(path.dirname(target), { recursive: true });
+        fs.writeFileSync(target, await body(req));
+        return send(res, 200, loadJob(id));
+      }
+      if (act === 'cover' && req.method === 'POST') {
+        const { dataUrl, name } = await json(req);
+        fs.writeFileSync(path.join(d, `${(name || 'kapak-panel').replace(/[^\w-]/g, '')}.png`), Buffer.from(dataUrl.split(',')[1], 'base64'));
+        return send(res, 200, loadJob(id));
+      }
+      if (act === 'frame' && req.method === 'POST') {
+        const { video, t } = await json(req);
+        const ff = findFfmpeg(); if (!ff) return send(res, 400, { error: 'ffmpeg bulunamadı (.env içinde FFMPEG).' });
+        const src = path.normalize(path.join(d, video)); if (!src.startsWith(d)) return send(res, 403, { error: 'yasak' });
+        const out = path.join(d, `kapak-kare-${Math.round(t * 10)}.png`);
+        await new Promise((ok, no) => execFile(ff, ['-y', '-loglevel', 'error', '-ss', String(t), '-i', src, '-frames:v', '1', out], e => e ? no(e) : ok()));
+        return send(res, 200, loadJob(id));
+      }
+      if (act === 'chatgpt' && req.method === 'POST') {
+        if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
+        const { prompt } = await json(req);
+        B.chatgptImage(prompt, path.join(d, `kapak-chatgpt-${Date.now()}.png`))
+          .then(f => B.events.emit('log', `✅ ChatGPT kapağı hazır: ${path.basename(f)}`))
+          .catch(e => B.events.emit('log', `⚠️ ChatGPT: ${e.message}`));
+        return send(res, 202, { started: true });
+      }
+      if (act === 'share' && req.method === 'POST') {
+        if (!config().chromeConsent) return send(res, 403, { error: 'Chrome erişim izni verilmedi.' });
+        const { platforms, lang, auto, mode, at } = await json(req);
+        if (mode === 'schedule') {
+          const share = readJson(path.join(d, 'share.json'), { history: [], schedule: null });
+          share.schedule = { at, platforms, lang, auto, done: false };
+          writeJson(path.join(d, 'share.json'), share);
+          return send(res, 200, loadJob(id));
+        }
+        runShare(job, platforms, lang, auto).catch(e => B.events.emit('log', `⚠️ Paylaşım: ${e.message}`));
+        return send(res, 202, { started: true });
+      }
+      if (act === 'unschedule' && req.method === 'POST') {
+        const share = readJson(path.join(d, 'share.json'), { history: [] }); share.schedule = null;
+        writeJson(path.join(d, 'share.json'), share); return send(res, 200, loadJob(id));
+      }
+      if (act === 'reveal') { revealFolder(d); return send(res, 200, { ok: true }); }
+      return send(res, 404, { error: 'bilinmeyen işlem' });
+    }
+    if (p.startsWith('/files/')) {
+      const f = path.normalize(path.join(JOBS, p.slice(7)));
+      if (!f.startsWith(JOBS + path.sep)) return send(res, 403, { error: 'yasak' });
+      return serveFile(req, res, f);
+    }
+    const f = path.normalize(path.join(PUB, p === '/' ? 'index.html' : p));
+    if (!f.startsWith(PUB)) return send(res, 403, { error: 'yasak' });
+    return serveFile(req, res, f);
+  } catch (e) {
+    console.error(e);
+    send(res, 500, { error: e.message });
+  }
+});
+
+server.listen(PORT, '127.0.0.1', () => {
+  console.log(`\n  Yumurta Kafa Video Paneli  →  http://localhost:${PORT}`);
+  console.log(`  Claude : ${findClaude() || 'BULUNAMADI (CLAUDE_BIN)'}`);
+  console.log(`  Chrome : ${B.findChrome() || 'BULUNAMADI (CHROME_PATH)'}`);
+  console.log(`  ffmpeg : ${findFfmpeg() || 'BULUNAMADI (FFMPEG)'}`);
+  console.log(`  Skill  : ${skillPath()}${fs.existsSync(path.join(skillPath(), 'SKILL.md')) ? '' : '  (YOK → npm run setup)'}\n`);
+});

@@ -1,0 +1,9 @@
+{
+  "preset": "dengeli",
+  "leaderModel": "opus",
+  "routing": { "arastirma": "sonnet", "sahne": "sonnet", "kare": "sonnet", "seo": "sonnet", "ceviri": "haiku", "ses": "claude-haiku-4-5", "durum": "claude-haiku-4-5" },
+  "cta": "",
+  "houseRules": "",
+  "skillPath": "",
+  "chromeConsent": false
+}
