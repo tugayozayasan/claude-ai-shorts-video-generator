@@ -28,5 +28,9 @@
   "id": "yumurta-kafa",
   "requires": [
     "engine/node_modules"
-  ]
+  ],
+  "cover": {
+    "scene": "egg",
+    "prompt": "flat pure-white egg-shaped cartoon heads (wider than tall, slightly pointed crown, heavy plum #2a1a2c outline thicker at the bottom, eyes as lower halves of dark discs under a lid line, small brows) on simple card-like bodies, standing in a saturated painted 3D world with thin black ink lines; one visible warm light source with soft bloom against cool navy and violet shadows; no pure black"
+  }
 }

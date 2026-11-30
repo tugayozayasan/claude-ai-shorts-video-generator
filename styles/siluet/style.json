@@ -29,5 +29,9 @@
   "id": "siluet",
   "requires": [
     "engine/node_modules"
-  ]
+  ],
+  "cover": {
+    "scene": "silhouette",
+    "prompt": "cinematic 2.5D 'What If' film still: solid black stickman silhouettes (round black head, thin limbs, small white face marks, a hoodie) with a warm orange rim light, flat painted vector sets (night street, lit windows, rooms), strong depth of field blur, calm mauve and navy palette with warm light pools, black letterbox bars top and bottom, a glowing title"
+  }
 }

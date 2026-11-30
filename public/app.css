@@ -399,3 +399,27 @@ dialog { overflow-x: hidden; } dialog input[type=file] { max-width: 100%; font-s
 
 .video-dlg.wide { width: min(960px, 94vw); }
 .video-dlg.wide video { aspect-ratio: 16 / 9; }
+
+/* sıradaki adım */
+.next .nx { border-radius: var(--r-lg); border: 1px solid var(--line2); background: var(--card); padding: 16px 20px; display: flex; flex-direction: column; gap: 14px; }
+.nx.todo { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.nx.live { border-color: color-mix(in srgb, var(--ok) 55%, transparent); }
+.nx.warn { border-color: color-mix(in srgb, var(--warn) 60%, transparent); }
+.nx.ok { border-color: color-mix(in srgb, var(--ok) 60%, transparent); }
+.nx-steps { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 13px; color: var(--muted); font-weight: 600; }
+.nx-step { display: inline-flex; align-items: center; gap: 6px; }
+.nx-step i[data-ic] { width: 16px; height: 16px; }
+.nx-step.done { color: var(--ok); } .nx-step.run { color: var(--accent); }
+.nx-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line2); display: inline-block; }
+.nx-line { width: 22px; height: 2px; background: var(--line2); border-radius: 2px; }
+.nx-main { display: flex; align-items: center; gap: 14px; }
+.nx-ic { width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); flex: none; }
+.nx.ok .nx-ic { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
+.nx.warn .nx-ic { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.nx.live .nx-ic { background: color-mix(in srgb, var(--ok) 15%, transparent); }
+.pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--ok); animation: pulse2 1.4s infinite; }
+@keyframes pulse2 { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 60%, transparent); } 100% { box-shadow: 0 0 0 12px transparent; } }
+.nx-txt { display: flex; flex-direction: column; gap: 3px; flex: 1; min-width: 0; }
+.nx-txt b { font-size: 16px; }
+.nx-txt span { color: var(--muted); font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 640px) { .nx-main { flex-wrap: wrap; } .nx-main .btn { width: 100%; } }

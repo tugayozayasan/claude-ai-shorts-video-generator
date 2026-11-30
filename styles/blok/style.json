@@ -29,5 +29,9 @@
   "requires": [
     "engine/node_modules",
     "engine/assets/rigs/Xbot.glb"
-  ]
+  ],
+  "cover": {
+    "scene": "cartoon3d",
+    "prompt": "real 3D cartoon render: characters with white round deadpan heads (half-lidded eyes, tiny mouth), pear-shaped bodies in bright clothes, thin dark noodle limbs and mitten hands, in a lit 3D set (office, home or train), a darker warm cinematic grade, soft shadows"
+  }
 }

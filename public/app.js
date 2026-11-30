@@ -156,6 +156,8 @@ function openStyleDialog(f) {
 }
 async function loadStyles() { S.styles = await api('/api/styles').catch(() => []); }
 
+const jobStyle = () => S.styles.find(x => x.id === (S.job?.style || 'yumurta-kafa'));
+
 // ---------------- kurulum ----------------
 async function loadSetup() {
   S.setup = await api('/api/setup').catch(() => null);
@@ -245,6 +247,7 @@ function renderNew() {
             ${multiSel('langs', 'globe', t('textLangsShort'), s.langs, f.langs, { search: true })}
             ${multiSel('platforms', 'share', t('platformsShort'), plats, f.platforms)}
           </div>
+          <label class="switch" style="margin-top:16px"><input type="checkbox" id="autoStart" ${f.autoStart !== false ? 'checked' : ''}><span class="tg"></span><span>${esc(t('autoStart'))} <span class="small muted">— ${esc(t('autoStartHint'))}</span></span></label>
           <details class="adv" ${f.mode === 'topic' && (f.ref || f.notes) ? 'open' : ''}><summary>${icon('gear')}${esc(t('adv'))}${icon('chev', 'chev')}</summary>
             <div class="adv-body">
               ${f.mode === 'topic' ? `<label class="fld full">${esc(t('refLabel'))} (${esc(t('optional'))})<input type="url" id="ref" value="${esc(f.ref)}" placeholder="https://github.com/…  ·  https://youtube.com/shorts/…"></label>` : ''}
@@ -274,7 +277,9 @@ function renderNew() {
     try {
       const job = await api('/api/jobs', { method: 'POST', body: { ...f, topic: f.topic.trim() } });
       if (S.status.claude) api(`/api/jobs/${job.id}/texts`, { method: 'POST', body: { mode: 'claude' } }).catch(() => {});
-      S.form = null; location.hash = `job=${job.id}&tab=texts`;
+      const auto = $('#autoStart')?.checked;
+      if (auto && S.status.claude) { try { const r = await api(`/api/jobs/${job.id}/video`, { method: 'POST', body: {} }); if (r.manual) toast(r.command); } catch (e) { toast(e.message); } }
+      S.form = null; location.hash = `job=${job.id}&tab=${auto ? 'video' : 'texts'}`;
     } catch (e) { toast(e.message); btn.disabled = false; btn.innerHTML = `${icon('play')} ${esc(t('createVideo'))}`; }
   };
 }
@@ -315,9 +320,31 @@ async function openJob(id, tab) {
       <div class="ring-prog" style="--p:${p}"><span>${p}%</span></div>
       <div><h1>${esc(j.title)}</h1><div class="meta"><span>${esc(t('stage.' + j.status.stage))}</span><span>·</span><span>${new Date(j.createdAt).toLocaleString(getLang())}</span><span>·</span><span>${j.platforms.map(x => S.status.platforms[x]).join(', ')}</span></div></div>
     </div></section>
+    <section class="next" id="next"></section>
     <div class="pills" id="tabs"></div>
     <section class="card" id="tabBody"></section>`);
-  renderTabs(); renderTab(); loadJobs();
+  renderTabs(); renderTab(); renderNext(); loadJobs();
+}
+const ago = ms => { const sec = Math.max(0, Math.round(ms / 1000)); return sec < 60 ? `${sec} ${t('secAgo')}` : `${Math.round(sec / 60)} ${t('minAgo')}`; };
+function renderNext() {
+  const el = $('#next'); if (!el || !S.job) return;
+  const j = S.job, L2 = j.live, st = j.status || {};
+  const steps = [['texts', !!(j.texts && !j.texts.template), j.textRun === 'running'], ['cover', j.files.covers.length > 0], ['video', st.stage === 'bitti' || j.files.videos.length > 0, !!(L2 && st.stage !== 'bitti')], ['share', j.share.history.length > 0]];
+  const chk = steps.map(([k, done, run]) => `<span class="nx-step ${done ? 'done' : run ? 'run' : ''}">${done ? icon('check') : run ? '<span class="spin"></span>' : '<i class="nx-dot"></i>'}${esc(t('tab' + k[0].toUpperCase() + k.slice(1)))}</span>`).join('<span class="nx-line"></span>');
+  let kind = 'todo', title, sub = '', btn = '';
+  const idle = L2 && L2.started ? L2.now - L2.lastAt : null;
+  if (st.stage === 'bitti' || (j.files.videos.length && !L2)) { kind = 'ok'; title = t('nxDone'); btn = `<a class="btn primary sm" href="#job=${j.id}&tab=share">${icon('rocket')} ${esc(t('tabShare'))}</a>`; }
+  else if (L2 && L2.started && idle < 120000) { kind = 'live'; title = `${t('nxLive')} · ${st.percent || 0}%`; sub = `${t('lastActivity')}: ${ago(idle)}${L2.last ? ` · ${t('lastStep')}: ${L2.last}` : ''}`; }
+  else if (L2 && L2.started) { kind = 'warn'; title = t('nxQuiet').replace('{t}', ago(idle)); sub = t('nxQuietHint'); btn = `<button class="btn sm" data-nx="restart">${icon('refresh')} ${esc(t('nxRestart'))}</button>`; }
+  else if (L2 && !L2.started) { const w = L2.now - new Date(L2.startedAt).getTime(); kind = w < 120000 ? 'live' : 'warn'; title = w < 120000 ? t('nxOpening') : t('nxNoStart'); sub = t('nxOpeningHint'); if (w >= 120000) btn = `<button class="btn sm" data-nx="restart">${icon('refresh')} ${esc(t('nxRestart'))}</button>`; }
+  else { title = t('nxStart'); sub = t('nxStartHint'); btn = `<button class="btn primary" data-nx="start" ${S.status.claude ? '' : 'disabled'}>${icon('play')} ${esc(t('nxStartBtn'))}</button>`; }
+  const html = `<div class="nx ${kind}"><div class="nx-steps">${chk}</div><div class="nx-main"><span class="nx-ic">${kind === 'live' ? '<span class="pulse"></span>' : icon(kind === 'ok' ? 'check' : kind === 'warn' ? 'alert' : 'play')}</span><div class="nx-txt"><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div>${btn}</div></div>`;
+  if (el.dataset.sig === html) return;
+  el.dataset.sig = html; el.innerHTML = html; paint(el);
+  $$('[data-nx]', el).forEach(b => b.onclick = async () => {
+    b.disabled = true;
+    try { const r = await api(`/api/jobs/${j.id}/video`, { method: 'POST', body: {} }); toast(r.manual ? r.command : t('terminalOpened2')); await refreshJob(); location.hash = `job=${j.id}&tab=video`; } catch (e) { toast(e.message); b.disabled = false; }
+  });
 }
 function renderTabs() {
   const done = doneTabs();
@@ -333,6 +360,7 @@ async function refreshJob() {
   catch (e) { if (/iş yok/.test(e.message)) { S.job = null; location.hash = 'new'; } return; }
   const j = S.job, set = (key, val, fn) => { const s = JSON.stringify(val); if (S.sig[key] !== undefined && S.sig[key] !== s) fn(); S.sig[key] = s; };
   set('tabs', doneTabs(), renderTabs);
+  renderNext();
   const ring = $('.ring-prog'); if (ring) { ring.style.setProperty('--p', j.status.percent || 0); ring.firstElementChild.textContent = (j.status.percent || 0) + '%'; }
   if (S.tab === 'texts') set('texts', [j.texts, j.textRun], () => { if (!S.dirtyTexts) renderTexts(); });
   if (S.tab === 'cover') set('covers', j.files.covers, renderCoverThumbs);
@@ -387,8 +415,9 @@ function bindTextBtns() {
 
 // ---------- kapak ----------
 function renderCoverBox() {
+  const JS = jobStyle();
   const j = S.job, c = S.cover;
-  const b = body(head('image', t('coverTitle'), t('coverSub')) + `
+  const b = body(head('image', t('coverTitle'), t('coverSub').replace('{style}', L(JS?.name) || '')) + `
     <div class="cover-wrap">
       <div class="cover-stage"><canvas id="cv"></canvas></div>
       <div class="stack">
@@ -398,7 +427,8 @@ function renderCoverBox() {
           <label class="switch small"><input type="checkbox" id="brand" ${c.brand ? 'checked' : ''}><span class="tg"></span>${esc(t('brandTag'))}</label>
         </div>
         <label class="fld">${esc(t('coverText'))}<input type="text" id="ctext" value="${esc(c.text)}"></label>
-        <div class="row"><span class="small muted">${c.bgName ? '🖼 ' + esc(c.bgName) : '🥚 ' + esc(t('drawn'))}</span>
+        <div class="row"><span class="small muted">${c.bgName ? '🖼 ' + esc(c.bgName) : '🎨 ' + esc(t('drawn').replace('{style}', L(JS?.name) || ''))}</span>
+          ${JS?.hasImage ? `<button class="btn tiny" id="styleBg">${icon('image')} ${esc(t('styleArt'))}</button>` : ''}
           ${c.bg ? `<button class="btn tiny ghost" id="clearBg">✕</button>` : ''}
           <label class="btn tiny">${icon('upload')} ${esc(t('fromImage'))}<input type="file" id="bgFile" accept="image/*" hidden></label>
           <div class="spacer"></div><button class="btn primary sm" id="saveCover">${icon('check')} ${esc(t('saveCover'))}</button></div>
@@ -414,13 +444,14 @@ function renderCoverBox() {
   const redraw = () => {
     const cv = $('#cv'); if (!cv) return; const [W, H] = c.fmt === 'v' ? [1080, 1920] : [1280, 720];
     cv.width = W; cv.height = H;
-    drawCover(cv.getContext('2d'), W, H, { text: c.text, bg: c.bg, accent: c.accent, brand: c.brand, lang: S.textLang });
+    drawCover(cv.getContext('2d'), W, H, { text: c.text, bg: c.bg, accent: c.accent, brand: c.brand, lang: S.textLang, scene: JS?.cover?.scene || 'egg' });
     $$('#fmtSeg button').forEach(x => x.classList.toggle('on', x.dataset.fmt === c.fmt));
   };
   $$('#fmtSeg button', b).forEach(x => x.onclick = () => { c.fmt = x.dataset.fmt; redraw(); });
   $('#accent').oninput = e => { c.accent = e.target.value; redraw(); };
   $('#brand').onchange = e => { c.brand = e.target.checked; redraw(); };
   $('#ctext').oninput = e => { c.text = e.target.value; redraw(); };
+  $('#styleBg') && ($('#styleBg').onclick = () => setBg(`/api/styles/${JS.id}/poster`, L(JS.name)));
   $('#clearBg') && ($('#clearBg').onclick = () => { c.bg = null; c.bgName = ''; renderCoverBox(); });
   $('#bgFile').onchange = async e => { const f = e.target.files[0]; if (!f) return; await api(`/api/jobs/${j.id}/upload?kind=cover&name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f }); setBg(URL.createObjectURL(f), f.name); };
   $('#saveCover').onclick = async () => {
@@ -450,7 +481,8 @@ function renderCoverThumbs() {
 // ---------- video ----------
 function renderVideo() {
   const j = S.job, st = j.status, i = STAGES.indexOf(st.stage);
-  const b = body(head('play', t('videoTitle'), t('videoSub'), `<span class="small muted">${esc(t('leader'))}</span> ${mtag(S.status.config.leaderModel)}`) + `
+  const JSv = jobStyle();
+  const b = body(head('play', t('videoTitle'), t('videoSub').replace('{style}', L(JSv?.name) || '').replace('{skill}', JSv?.skill || ''), `<span class="small muted">${esc(t('leader'))}</span> ${mtag(S.status.config.leaderModel)}`) + `
     <div class="row"><b>${esc(t('stage.' + st.stage) || st.stage)}</b><span class="muted small">${esc(st.message || '')}</span><div class="spacer"></div><b>${st.percent || 0}%</b></div>
     <div class="progress" style="margin-top:8px"><div style="width:${st.percent || 0}%"></div></div>
     <div class="stages">${STAGES.map((s, k) => `<span class="${k < i || st.stage === 'bitti' ? 'done' : k === i ? 'cur' : ''}">${esc(t('stage.' + s))}</span>`).join('')}</div>

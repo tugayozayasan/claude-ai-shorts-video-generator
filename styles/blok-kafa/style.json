@@ -32,5 +32,9 @@
   "duration": [
     30,
     65
-  ]
+  ],
+  "cover": {
+    "scene": "voxel",
+    "prompt": "voxel block-world 3D render in a Minecraft-like (but original) style: cube-headed characters with 8x8 pixel-art faces, square limbs and dark box outlines, a world of grass, dirt, plank and cobblestone blocks, cube trees, a square sun and flat blocky clouds, bright saturated daylight colours; do not use any real game characters or logos"
+  }
 }

@@ -1,4 +1,4 @@
-// server.mjs — Yumurta Kafa Video Paneli (localhost). Bağımlılık: yalnızca puppeteer-core.
+// server.mjs — AI Shorts Video Generator paneli (localhost). Bağımlılık: yalnızca puppeteer-core.
 // Çalıştır:  npm start   →  http://localhost:4747
 import http from 'node:http';
 import fs from 'node:fs';
@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { findClaude, runClaude, extractJson, openClaudeTerminal, isLoginError } from './lib/claude.mjs';
 import { LANGS, PLATFORMS, buildTextPrompt, templateTexts, normalizeTexts } from './lib/texts.mjs';
-import { MODEL_CHOICES, AGENT_MODELS, PRESETS, TASKS, writeAgents, routingTable, leaderInstructions, sessionUsage, addHeadlessUsage, summarize } from './lib/models.mjs';
+import { sessionLive, MODEL_CHOICES, AGENT_MODELS, PRESETS, TASKS, writeAgents, routingTable, leaderInstructions, sessionUsage, addHeadlessUsage, summarize } from './lib/models.mjs';
 import { findFfmpeg, notify, revealFolder } from './lib/platform.mjs';
 import * as B from './lib/browser.mjs';
 import { listStyles, getStyle, skillDir, previewVideo, createStyle, savePreview, deleteStyle, STYLES_DIR } from './lib/styles.mjs';
@@ -290,7 +290,10 @@ const server = http.createServer(async (req, res) => {
       if (!job) return send(res, 404, { error: 'iş yok' });
       if (!act && req.method === 'GET') {
         const tr = textJobs.get(id);
-        return send(res, 200, { ...job, textRun: tr instanceof Error ? { error: tr.message, login: !!tr.login } : tr || null });
+        const u = readJson(path.join(d, 'usage.json'), { sessions: [] });
+        const sess = (u.sessions || []).slice(-1)[0];
+        const live = sess ? { ...sessionLive(sess.cwd, sess.id), startedAt: sess.at, now: Date.now() } : null;
+        return send(res, 200, { ...job, live, textRun: tr instanceof Error ? { error: tr.message, login: !!tr.login } : tr || null });
       }
       if (!act && req.method === 'DELETE') { fs.rmSync(d, { recursive: true, force: true }); return send(res, 200, { ok: true }); }
       if (!act && req.method === 'PATCH') {
@@ -304,20 +307,20 @@ const server = http.createServer(async (req, res) => {
       if (act === 'texts' && req.method === 'POST') {
         const { mode } = await json(req);
         if (mode === 'template' || !findClaude()) {
-          writeJson(path.join(d, 'texts.json'), normalizeTexts(templateTexts(job), job));
+          writeJson(path.join(d, 'texts.json'), normalizeTexts(templateTexts(job, getStyle(job.style || 'yumurta-kafa', skillOverride())), job));
           return send(res, 200, loadJob(id));
         }
         if (textJobs.get(id) === 'running') return send(res, 202, { running: true });
         textJobs.set(id, 'running');
         const model = config().routing.seo || 'sonnet';
-        runClaude(buildTextPrompt(job), { cwd: d, model, fallback: 'sonnet' })
+        runClaude(buildTextPrompt(job, getStyle(job.style || 'yumurta-kafa', skillOverride())), { cwd: d, model, fallback: 'sonnet' })
           .then(out => {
             writeJson(path.join(d, 'texts.json'), { ...normalizeTexts(extractJson(String(out.result)), job), model });
             const u = readJson(path.join(d, 'usage.json'), { headless: {}, sessions: [] });
             addHeadlessUsage(u.headless, out, 'SEO metinleri + hashtag'); writeJson(path.join(d, 'usage.json'), u);
             textJobs.delete(id);
           })
-          .catch(e => { if (isLoginError(e.message)) e.login = true; textJobs.set(id, e); if (!fs.existsSync(path.join(d, 'texts.json'))) writeJson(path.join(d, 'texts.json'), normalizeTexts(templateTexts(job), job)); });
+          .catch(e => { if (isLoginError(e.message)) e.login = true; textJobs.set(id, e); if (!fs.existsSync(path.join(d, 'texts.json'))) writeJson(path.join(d, 'texts.json'), normalizeTexts(templateTexts(job, getStyle(job.style || 'yumurta-kafa', skillOverride())), job)); });
         return send(res, 202, { running: true });
       }
       if (act === 'texts' && req.method === 'PUT') { writeJson(path.join(d, 'texts.json'), await json(req)); return send(res, 200, { ok: true }); }
@@ -400,7 +403,8 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
-  console.log(`\n  Yumurta Kafa Video Paneli  →  http://localhost:${PORT}`);
+  if (findClaude()) testClaude().catch(() => {});   // Kurulum sayfası açılışta 'bilinmiyor' göstermesin
+  console.log(`\n  AI Shorts Video Generator  →  http://localhost:${PORT}`);
   console.log(`  Claude : ${findClaude() || 'BULUNAMADI (CLAUDE_BIN)'}`);
   console.log(`  Chrome : ${B.findChrome() || 'BULUNAMADI (CHROME_PATH)'}`);
   console.log(`  ffmpeg : ${findFfmpeg() || 'BULUNAMADI (FFMPEG)'}`);
