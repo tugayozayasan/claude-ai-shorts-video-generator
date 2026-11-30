@@ -1,100 +1,102 @@
 <div align="center">
 
+**🌐 English** · [Türkçe](README.tr.md)
+
 <img src="public/assets/apple-touch-icon.png" width="84" alt="AsanTek Digital">
 
-# 🥚 Yumurta Kafa Video Paneli
+# AI Shorts Video Generator — powered by Claude
 
-**Bir konu yaz; Claude yumurta kafa stilinde 30–65 sn dikey video, kapak ve her platform için SEO uyumlu açıklama hazırlasın, sonra paylaşsın.**
+### Turn a story into a vertical YouTube Shorts, Instagram Reels and TikTok video, with SEO captions, hashtags and a cover image, then post it
 
-İstersen **arayüzle** (localhost), istersen **konsoldan** kullan.
+The videos use the egg-head cartoon style. The tool runs **in your browser on localhost (web UI)** or **in the terminal (CLI)**, and the AI work is done by **Claude Code**.
 
-[Özellikler](#-özellikler) · [Kurulum](#-kurulum) · [Claude bağlantısı](#-claude-bağlantısı-zorunlu) · [Arayüzle kullanım](#️-arayüzle-kullanım) · [Konsoldan kullanım](#-konsoldan-kullanım) · [Modeller](#-lider-model-ve-düşük-kullanım) · [SSS](#-sık-sorulanlar)
+[Features](#-features) · [Install](#-install) · [Connect Claude](#-connect-claude-required) · [Web UI](#️-web-ui) · [Terminal (CLI)](#️-terminal-cli) · [Models](#-leader-model--low-usage) · [FAQ](#-faq)
 
-<img src="docs/screenshots/01-yeni-video-koyu.jpg" alt="Yeni video ekranı" width="100%">
+<img src="docs/screenshots/en/01-new-video.jpg" alt="New video screen" width="100%">
 
 </div>
 
 ---
 
-## ✨ Özellikler
+## ✨ Features
 
 | | |
 |---|---|
-| 🎬 **Video** | Claude Code'u [yumurta-stili](https://github.com/kodlaciz/yumurta-stili) skill'iyle başlatır: araştırma → senaryo → ses → sahne → kalite kontrol → final. İlerleme panelde canlı görünür. |
-| 🔗 **Referans** *(opsiyonel)* | Bir GitHub reposu ya da referans video linki verirsen stili incelenir. Video yeniden yüklenmez. |
-| #️⃣ **Açıklama + hashtag** | YouTube Shorts, Instagram Reels, TikTok, Facebook, X ve LinkedIn için her platformun kurallarına göre yazar. 17 dilde üretir; hashtagleri açıklamanın sonuna da ekler. |
-| 🖼 **Kapak** | Panelde yumurta kafa stilinde çizer (9:16 / 16:9). Videodan kare alabilir ya da **ChatGPT'ye ürettirip canlı gösterebilir**. |
-| 🚀 **Paylaşım** | Platformları Chrome'da sekme sekme açar, videoyu yükler, metni doldurur. İstersen paylaşımı ileri bir saate **planlar**. |
-| 👑 **Lider model** | Opus planlar ve son kararı verir; mekanik işleri Sonnet'e ve Haiku'ya devreder. **Hangi model yüzde kaç kullanıldı, hangi işi yaptı** görünür. |
-| 🎨 **Arayüz** | Koyu, açık ve **Türk** teması; 7 arayüz dili (TR, EN, AR, DE, FR, ES, ID). |
-| ⌨️ **Konsol** | Arayüzdeki her şey `npm run cli` komutlarıyla da yapılabilir. |
+| 🎬 **AI video generation** | Claude Code makes a 30–65 s vertical story video with the [yumurta-stili](https://github.com/kodlaciz/yumurta-stili) skill. The steps are research → script → voice-over → scenes → quality check → final render, and progress shows live in the panel. |
+| 🔗 **Reference** *(optional)* | Give a GitHub repo or a reference video link and its style is studied. The reference video is never re-uploaded. |
+| #️⃣ **SEO captions & hashtags** | Titles, descriptions and hashtags for YouTube Shorts, Instagram Reels, TikTok, Facebook, X and LinkedIn. Each platform's rules are followed, captions can be made in 17 languages, and the hashtags are also added to the end of each description. |
+| 🖼 **Cover images** | Draw an egg-head cover in the panel (9:16 / 16:9), grab a frame from the video, or **generate one with ChatGPT and watch it live**. |
+| 🚀 **Posting & scheduling** | The panel opens each platform in Chrome, uploads the video and fills in the text. You can also **schedule** a post for later. |
+| 👑 **Leader model** | Opus plans and decides; routine work goes to Sonnet and Haiku to keep usage low. The panel shows **which model used what share and did which task**. |
+| 🎨 **Interface** | Dark, light and **Turkish** themes; 7 UI languages (EN, TR, AR, DE, FR, ES, ID). |
+| ⌨️ **Terminal mode** | Everything in the UI can also be done with `npm run cli` commands. |
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/02-dil-secici.jpg" alt="Dil seçici"><br><sub>Aranabilir dil ve platform seçicileri</sub></td>
-<td width="50%"><img src="docs/screenshots/03-metinler.jpg" alt="Metinler"><br><sub>Her dil ve platform için açıklama + hashtag</sub></td>
+<td width="50%"><img src="docs/screenshots/en/02-language-picker.jpg" alt="Language picker"><br><sub>Searchable language and platform pickers</sub></td>
+<td width="50%"><img src="docs/screenshots/en/03-captions.jpg" alt="Captions"><br><sub>Captions and hashtags for every language and platform</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/04-kapak.jpg" alt="Kapak"><br><sub>Kapak stüdyosu (açık tema) + ChatGPT ile kapak</sub></td>
-<td><img src="docs/screenshots/05-yayin.jpg" alt="Yayın"><br><sub>Önizleme, şimdi paylaş ya da planla</sub></td>
+<td><img src="docs/screenshots/en/04-cover.jpg" alt="Cover studio"><br><sub>Cover studio (light theme) and ChatGPT covers</sub></td>
+<td><img src="docs/screenshots/en/05-publish.jpg" alt="Publish"><br><sub>Preview, post now or schedule</sub></td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/06-modeller.jpg" alt="Modeller"><br><sub>Lider model, profiller, görev dağılımı ve kullanım</sub></td>
-<td><img src="docs/screenshots/07-turk-tema.jpg" alt="Türk teması"><br><sub>Türk teması</sub></td>
+<td><img src="docs/screenshots/en/06-models.jpg" alt="Models"><br><sub>Leader model, presets, task routing and usage</sub></td>
+<td><img src="docs/screenshots/en/07-turkish-theme.jpg" alt="Turkish theme"><br><sub>Turkish theme</sub></td>
 </tr>
 </table>
 
 ---
 
-## 📦 Kurulum
+## 📦 Install
 
-### Gerekenler
+### Requirements
 
-| Araç | Neden | Kontrol |
+| Tool | Used for | Check |
 |---|---|---|
-| [Node.js 18.17+](https://nodejs.org) | Panel | `node -v` |
-| [Claude Code](https://claude.com/claude-code) | Video ve metin üretimi | `claude --version` |
-| [Google Chrome](https://www.google.com/chrome/) | ChatGPT kapağı, paylaşım, video karesi yakalama | — |
-| [ffmpeg](https://ffmpeg.org/download.html) | Video ve ses işleme | `ffmpeg -version` |
-| git + Python 3 | Skill'i indirmek ve seslendirme zamanlaması | `git --version`, `python3 --version` |
+| [Node.js 18.17+](https://nodejs.org) | The panel | `node -v` |
+| [Claude Code](https://claude.com/claude-code) | Video and caption generation | `claude --version` |
+| [Google Chrome](https://www.google.com/chrome/) | ChatGPT covers and posting | — |
+| [ffmpeg](https://ffmpeg.org/download.html) | Video and audio processing | `ffmpeg -version` |
+| git + Python 3 | Downloading the skill and timing the voice-over | `git --version`, `python3 --version` |
 
-### Adımlar
+### Steps
 
 ```bash
-git clone https://github.com/tugayozayasan/yumurta-kafa-video-panel.git
-cd yumurta-kafa-video-panel
+git clone https://github.com/tugayozayasan/claude-ai-shorts-video-generator.git
+cd claude-ai-shorts-video-generator
 npm run setup
 npm start
 ```
 
-`npm run setup` şunları yapar:
+`npm run setup` does the following:
 
-- npm paketlerini kurar.
-- yumurta-stili skill'ini `~/.claude/skills/yumurta-stili` klasörüne indirir ve motorunu kurar.
-- `.env` ve `config.json` dosyalarını oluşturur.
-- Eksik araçları listeler.
+- installs the npm packages;
+- downloads the yumurta-stili skill to `~/.claude/skills/yumurta-stili` and installs its engine;
+- creates `.env` and `config.json`;
+- lists any tools that are missing.
 
-Kurulumdan sonra tarayıcıda **http://localhost:4747** adresini aç.
+When `npm start` is running, open **http://localhost:4747** in your browser.
 
-Ortamı istediğin zaman denetlemek için:
+To check your environment at any time:
 
 ```bash
 npm run check
 ```
 
-> Seslendirme zamanlaması için (bir kez):
->
-> ```bash
-> python3 -m venv ~/.venvs/yumurta && ~/.venvs/yumurta/bin/pip install -r ~/.claude/skills/yumurta-stili/requirements.txt
-> ```
+For the voice-over tools, run this once:
+
+```bash
+python3 -m venv ~/.venvs/yumurta && ~/.venvs/yumurta/bin/pip install -r ~/.claude/skills/yumurta-stili/requirements.txt
+```
 
 ---
 
-## 🔑 Claude bağlantısı (zorunlu)
+## 🔑 Connect Claude (required)
 
-Panel kendi yapay zekâsını içermez. Bütün işi bilgisayarındaki **Claude Code CLI** (`claude` komutu) yapar, panel bu komutu çalıştırır. Repoyu indiren herkesin bu bağlantıyı **bir kez** kurması gerekir.
+The panel has no AI of its own. All AI work is done by the **Claude Code CLI** (the `claude` command) on your computer, and the panel runs that command. Everyone who downloads this repo has to connect it **once**.
 
-### 1. Claude Code'u kur
+### 1. Install Claude Code
 
 **macOS / Linux:**
 
@@ -108,172 +110,173 @@ curl -fsSL https://claude.ai/install.sh | bash
 irm https://claude.ai/install.ps1 | iex
 ```
 
-**Node ile (her sistemde):**
+**Any system, with Node:**
 
 ```bash
 npm install -g @anthropic-ai/claude-code
 ```
 
-### 2. Giriş yap — üç yoldan birini seç
+### 2. Sign in — choose one of three ways
 
-**A) Claude aboneliğiyle (Pro / Max / Team / Enterprise) — önerilen**
+**A) Claude subscription (Pro / Max / Team / Enterprise) — recommended**
 
 ```bash
 claude
 ```
 
-Açılan ekranda tarayıcıdan giriş yap, sonra `/exit` ile çık. Giriş bilgisi bilgisayarda saklanır; panel onu kullanır.
+Sign in through the browser window that opens, then type `/exit`. The panel uses the stored sign-in.
 
-**B) Anthropic API anahtarıyla (kullandıkça öde)**
+**B) Anthropic API key (pay as you go)**
 
-[console.anthropic.com](https://console.anthropic.com) adresinden bir anahtar al ve `.env` dosyasına ekle:
+Get a key at [console.anthropic.com](https://console.anthropic.com) and add it to `.env`:
 
 ```ini
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-**C) Sunucu veya başsız makine için uzun ömürlü token**
+**C) Long-lived token for servers or headless machines**
 
 ```bash
 claude setup-token
 ```
 
-Çıkan token'ı `.env` dosyasına ekle:
+Put the printed token in `.env`:
 
 ```ini
 CLAUDE_CODE_OAUTH_TOKEN=...
 ```
 
-> ⚠️ `.env` dosyası git'e girmez (`.gitignore`). Anahtarını ya da token'ını kimseyle paylaşma ve repoya ekleme.
+> ⚠️ `.env` is never committed (it is in `.gitignore`). Do not share your key or token, and do not commit it.
 
-### 3. Bağlantıyı doğrula
+### 3. Check the connection
 
 ```bash
-claude -p "merhaba"
+claude -p "hello"
 ```
 
-Bir cevap geliyorsa bağlantı tamam. Panelde de üst bardaki **Claude** noktası yeşil olur.
+If you get an answer, the connection works. In the panel, the **Claude** dot in the top bar turns green.
 
-> 💡 **Claude'u yalnızca masaüstü uygulamasından kullanıyorsan** CLI'ye ayrıca giriş yapman gerekir. Aksi hâlde panel `Not logged in` hatası verir. Hata çıktığında panelde **🔑 Claude'a giriş yap** düğmesine bas (bir terminal açar) ya da yukarıdaki `claude` komutunu çalıştır.
+> 💡 **If you only use the Claude desktop app**, you still have to sign in to the CLI once. Otherwise the panel shows `Not logged in`. In that case, press **🔑 Sign in to Claude** in the panel (it opens a terminal) or run `claude` yourself.
 >
-> `claude` komutu PATH'te değilse yolunu `.env` dosyasına yaz: `CLAUDE_BIN=/tam/yol/claude`
+> If `claude` is not on your PATH, put its path in `.env`: `CLAUDE_BIN=/full/path/to/claude`
 
 ---
 
-## 🖥️ Arayüzle kullanım
+## 🖥️ Web UI
 
-1. **Yeni video:** hikâyeni yaz (zorunlu). İstersen *Referans videodan* veya *GitHub stilinden* sekmesiyle bir link ekle. Süreyi, dilleri ve platformları seç, **Videoyu oluştur**'a bas.
-2. **Metinler:** başlık, açıklama ve hashtagler her dil ve platform için üretilir. Düzenleyip kaydedebilir ya da kopyalayabilirsin.
-3. **Kapak:** kapağı panelde çiz ya da **ChatGPT'de üret**'e bas. Panelin Chrome penceresi açılır ve sağ altta canlı izlersin.
-4. **Video:** **Claude'u başlat** dediğinde lider modelle bir terminal açılır. İlerleme yüzde ve aşama olarak panelde görünür.
-5. **Yayın:** platformları seç. **Şimdi paylaş** Chrome'da sekmeleri açar, videoyu yükler ve metni doldurur. **Planla** ile ileri bir saat seçebilirsin.
-6. **Modeller:** lider modeli ve görev dağılımını seç; kullanım yüzdelerini gör.
+1. **New video:** write your story (required). Optionally add a link with the *From a reference video* or *From a GitHub style* tab. Choose the length, languages and platforms, then press **Create video**.
+2. **Captions:** titles, descriptions and hashtags are written for every language and platform. You can edit, save or copy them.
+3. **Cover:** draw the cover in the panel, or press **Generate in ChatGPT**. The panel's Chrome window opens, and you can watch it live in the bottom-right corner.
+4. **Video:** **Start Claude** opens a terminal with the leader model. Progress shows in the panel as a percentage and stage.
+5. **Publish:** choose the platforms. **Share now** opens tabs in Chrome, uploads the video and fills in the text. **Schedule** posts it at a time you choose.
+6. **Models:** choose the leader model and task routing, and see each model's share of usage.
 
-### Chrome erişimi (tek seferlik izin)
+### Chrome access (one-time permission)
 
-ChatGPT kapağı ve paylaşım için panel **kendine ait ayrı bir Chrome profili** kullanır (`~/.video-panel/chrome-profile`).
+For ChatGPT covers and posting, the panel uses **its own separate Chrome profile** (`~/.video-panel/chrome-profile`).
 
-- İlk kullanımda senden izin ister. Bu izin kalıcıdır; **Ayarlar**'dan geri alınabilir.
-- ChatGPT, YouTube, Instagram ve diğer hesaplarına bu pencerede **bir kez kendin** giriş yaparsın; profil girişlerini hatırlar.
-- Panel şifre yazmaz.
-- Varsayılan olarak son **Paylaş** tıklaması sende kalır. "Son düğmeye de bas (deneysel)" seçeneği bu tıklamayı da yapar.
+- The panel asks for permission once. The permission is permanent, and you can revoke it in **Settings**.
+- You sign in to ChatGPT, YouTube, Instagram and your other accounts **yourself, once**, in that window. The profile remembers the sign-ins.
+- The panel never types passwords.
+- By default the final **Post** click is yours. The "Also press the final Publish button (experimental)" option makes that click for you.
 
 ---
 
-## ⌨️ Konsoldan kullanım
+## ⌨️ Terminal (CLI)
 
-Arayüz istemeyenler her şeyi terminalden yapabilir. Panel sunucusu kapalıysa komut onu arka planda kendisi başlatır.
+You don't need the web UI: every step also works from the terminal. If the panel server isn't running, the CLI starts it in the background.
 
 ```bash
-npm run cli -- yardim
+npm run cli -- help
 ```
 
 ```bash
-# 1) yeni iş (metinler de üretilmeye başlar)
-npm run cli -- yeni "Hz. Yunus ve balık" --diller tr,en,ar --platformlar youtube,instagram,tiktok --sure 45
+# 1) create a job (caption generation starts right away)
+npm run cli -- new "Jonah and the whale" --langs en,tr,ar --platforms youtube,instagram,tiktok --duration 45
 
-# 2) işler ve durum
-npm run cli -- liste
-npm run cli -- durum <id> --izle
+# 2) jobs and progress
+npm run cli -- list
+npm run cli -- status <id> --watch
 
-# 3) açıklama + hashtag
-npm run cli -- metinler <id> --dil tr        # ya da --json
+# 3) captions + hashtags
+npm run cli -- texts <id> --lang en      # or --json
 
-# 4) video: Claude bu terminalde çalışır
-npm run cli -- video <id> --burada
+# 4) video: Claude runs right here in your terminal
+npm run cli -- video <id> --here
 
-# 5) kapak (ChatGPT, panelin Chrome'u) ve paylaşım
-npm run cli -- kapak <id> --chatgpt --izin
-npm run cli -- paylas <id> --platformlar youtube,x --zaman 2026-12-01T20:00
+# 5) cover (ChatGPT, the panel's own Chrome) and posting
+npm run cli -- cover <id> --chatgpt --allow
+npm run cli -- share <id> --platforms youtube,x --at 2026-12-01T20:00
 
-# 6) modeller ve kullanım
-npm run cli -- modeller --profil ekonomik
-npm run cli -- kullanim
+# 6) models and usage
+npm run cli -- models --preset economy
+npm run cli -- usage
 
-# arayüzü aç / arka plandaki sunucuyu durdur
-npm run cli -- arayuz
-npm run cli -- dur
+# open the web UI / stop the background server
+npm run cli -- ui
+npm run cli -- stop
 ```
 
-Kısa yol: `npm link` komutundan sonra her yerden `yumurta-panel yeni "konu"` yazabilirsin.
+Shortcut: after `npm link` you can type `ai-shorts new "topic"` from anywhere. Turkish commands also work (`yeni`, `liste`, `--diller` …).
 
 ---
 
-## 👑 Lider model ve düşük kullanım
+## 👑 Leader model & low usage
 
-- **Lider:** varsayılan `opus` takma adıdır, yani her zaman en yeni Opus. Bugün bu Opus 5.5; Opus 5.6 çıktığında başka bir ayar yapmadan o kullanılır.
-- Lider planlar, senaryoyu yazar, son kararı ve son kalite kontrolünü verir. Mekanik işleri `.claude/agents/` altındaki alt ajanlara devreder.
-- Lider ve her görev için 18 modelden biri seçilebilir: Opus 5.6 / 5.5 / 5 / 4.8 / 4.7 / 4.6, Fable 5.2 / 5.1 / 5 (ek kredi), Sonnet 5.5 / 5 / 4.6, Haiku 5.5 / 4.5 ve her ailenin "en yeni" takma adı. Listede olmayan bir model kimliği de yazılabilir.
+- **Leader:** the default is the `opus` alias, which always means the newest Opus. Today that is Opus 5.5; when Opus 5.6 comes out it is used with no change on your side.
+- The leader plans, writes the script, makes the final decisions and does the final quality check. Routine work goes to sub-agents in `.claude/agents/`.
+- You can pick any of 18 models for the leader and for each task: Opus 5.6 / 5.5 / 5 / 4.8 / 4.7 / 4.6, Fable 5.2 / 5.1 / 5 (extra credit), Sonnet 5.5 / 5 / 4.6, Haiku 5.5 / 4.5, and each family's "newest" alias. You can also type any other model id.
 
-| Profil | Lider | Yardımcılar | Kullanım |
+| Preset | Leader | Helpers | Usage |
 |---|---|---|---|
-| **Ekonomik** | Sonnet | çoğu Haiku | ●○○○○ |
-| **Dengeli** *(önerilen)* | Opus | Sonnet + Haiku | ●●●○○ |
-| **Kalite** | Opus | ağır işlerde Opus | ●●●●● |
+| **Economy** | Sonnet | mostly Haiku | ●○○○○ |
+| **Balanced** *(recommended)* | Opus | Sonnet + Haiku | ●●●○○ |
+| **Quality** | Opus | Opus on heavy tasks | ●●●●● |
 
-| Ajan | Dengeli profilde | İş |
+| Agent | Balanced preset | Task |
 |---|---|---|
-| 👑 lider | opus | Plan, senaryo, son karar, son kalite kontrol |
-| `arastirmaci` | sonnet | Olgu doğrulama, referans analizi |
-| `sahne-kurucu` | sonnet | story.js set, ışık ve kamera kodu |
-| `kare-kontrol` | sonnet | Kare kare kalite kontrolü |
-| `seo-yazar` | sonnet | Açıklama ve hashtagler |
-| `cevirmen` | haiku | Seslendirme metni çevirisi |
-| `ses-iscisi` | claude-haiku-4-5 | Whisper zamanlama, miks, ffmpeg |
-| `durum-yazici` | claude-haiku-4-5 | İlerleme notları |
+| 👑 leader | opus | Plan, script, final decisions, final QA |
+| `arastirmaci` | sonnet | Fact checking, reference analysis |
+| `sahne-kurucu` | sonnet | Scene, lighting and camera code (story.js) |
+| `kare-kontrol` | sonnet | Frame-by-frame checks |
+| `seo-yazar` | sonnet | Captions and hashtags |
+| `cevirmen` | haiku | Voice-over translation |
+| `ses-iscisi` | claude-haiku-4-5 | Whisper timing, mixing, ffmpeg |
+| `durum-yazici` | claude-haiku-4-5 | Progress notes |
 
-**Kullanım takibi:** panel her video oturumunu bir `--session-id` ile başlatır. Ardından Claude Code'un oturum kayıtlarını (`~/.claude/projects/…`) okur ve her modelin token payını yüzde olarak, yaptığı işlerle birlikte gösterir.
+**Usage tracking:** every video session starts with a known `--session-id`. The panel reads Claude Code's session logs (`~/.claude/projects/…`) and shows each model's share of tokens, with the tasks it did.
 
 ---
 
-## ⚙️ Ayarlar
+## ⚙️ Settings
 
-**Panel → Ayarlar** (değerler `config.json` dosyasına yazılır):
+**Panel → Settings** (saved to `config.json`):
 
-- **Varsayılan çağrı/link:** her açıklamaya eklenir.
-- **Sabit kurallarım:** her video isteminin içine eklenir (tasvir kuralları, seslendirme sesi, video sonu kartı vb.).
-- **Skill klasörü.**
-- **Chrome erişimi.**
+- **Default call to action:** added to every caption.
+- **House rules:** added to every video prompt.
+- **Skill folder.**
+- **Chrome access.**
 
-**`.env` dosyası** (hepsi isteğe bağlı):
+**`.env`** (all optional):
 
 ```ini
 PORT=4747
-CLAUDE_BIN=           # claude bulunamazsa
-CHROME_PATH=          # Chrome bulunamazsa
-FFMPEG=               # ffmpeg bulunamazsa
-YUMURTA_SKILL=        # skill başka bir yerdeyse
-JOBS_DIR=             # işlerin klasörü (varsayılan ./jobs)
-ANTHROPIC_API_KEY=    # yol B
+CLAUDE_BIN=           # if claude is not found
+CHROME_PATH=          # if Chrome is not found
+FFMPEG=               # if ffmpeg is not found
+YUMURTA_SKILL=        # if the skill lives elsewhere
+JOBS_DIR=             # jobs folder (default ./jobs)
+ANTHROPIC_API_KEY=    # option B
+CLAUDE_CODE_OAUTH_TOKEN=  # option C
 ```
 
-Skill'in başka bir fork'unu kurmak için:
+To install your own fork of the skill:
 
 ```bash
 YUMURTA_REPO=<git-url> npm run setup
 ```
 
-README görsellerini yeniden üretmek için (panel açıkken):
+To regenerate the README screenshots (with the panel running):
 
 ```bash
 npm run screenshots
@@ -281,51 +284,51 @@ npm run screenshots
 
 ---
 
-## ❓ Sık sorulanlar
+## ❓ FAQ
 
-<details><summary><b>“Not logged in · Please run /login” hatası</b></summary>
+<details><summary><b>"Not logged in · Please run /login"</b></summary>
 
-Claude Code CLI'ye giriş yapılmamış. Bir terminalde `claude` çalıştırıp giriş yap ya da [Claude bağlantısı](#-claude-bağlantısı-zorunlu) bölümündeki B veya C yolunu kullan. Sonra panelde **Yeniden üret**'e bas.
+The Claude Code CLI is not signed in. Run `claude` once and sign in, or use option B or C in [Connect Claude](#-connect-claude-required). Then press **Regenerate**.
 </details>
 
-<details><summary><b>Terminal açılmadı</b></summary>
+<details><summary><b>No terminal window opened</b></summary>
 
-Panel bir terminal bulamazsa çalıştırılacak komutu ekranda gösterir; onu kendin çalıştır. Alternatif olarak `npm run cli -- video <id> --burada` komutu Claude'u bulunduğun terminalde başlatır.
+If the panel can't find a terminal app, it shows the command for you to run yourself. You can also start Claude in the terminal you're already in with `npm run cli -- video <id> --here`.
 </details>
 
-<details><summary><b>Paylaşım bir platformda yarıda kaldı</b></summary>
+<details><summary><b>Posting stopped halfway on one platform</b></summary>
 
-Platform arayüzleri sık değişir. Otomatik adım tamamlanamazsa açıklama panoya kopyalanır ve sekmede elle devam edersin.
+Platform pages change often. If an automatic step fails, the caption is copied to your clipboard and you finish in that tab by hand.
 </details>
 
-<details><summary><b>Planlı paylaşım çalışmadı</b></summary>
+<details><summary><b>A scheduled post didn't go out</b></summary>
 
-Panelin o saatte açık olması gerekir (`npm start` ya da `npm run cli -- arayuz`).
+The panel has to be running at the scheduled time (`npm start` or `npm run cli -- ui`).
 </details>
 
-<details><summary><b>Hangi işletim sistemlerinde çalışır?</b></summary>
+<details><summary><b>Which operating systems are supported?</b></summary>
 
-macOS, Linux ve Windows. Video oturumu macOS'ta Terminal'de, Linux'ta bulunan ilk terminal uygulamasında, Windows'ta PowerShell'de açılır.
+macOS, Linux and Windows. The video session opens in Terminal on macOS, in the first terminal app found on Linux, and in PowerShell on Windows.
 </details>
 
 ---
 
-## 🗂 Klasörler
+## 🗂 Project layout
 
 ```
-server.mjs            HTTP sunucu + API (yalnızca 127.0.0.1)
-scripts/cli.mjs       konsol modu
-scripts/setup.mjs     kurulum / ortam kontrolü
-scripts/screenshots.mjs  README görselleri
-lib/claude.mjs        Claude CLI bulma, headless çağrı, terminal oturumu
-lib/models.mjs        lider/alt ajan düzeni, profiller, kullanım takibi
-lib/texts.mjs         platform SEO kuralları, diller, istem
-lib/browser.mjs       Chrome (puppeteer-core): ChatGPT kapağı, canlı yayın, paylaşım
-lib/platform.mjs      pano, bildirim, ffmpeg (işletim sistemine göre)
-public/               arayüz (vanilla JS, i18n, ikonlar, kapak çizimi)
-.claude/agents/       alt ajan tanımları (panel yeniden yazar)
-CLAUDE.md             video oturumundaki Claude için kurallar
-jobs/<id>/            her işin dosyaları (git'e girmez)
+server.mjs               HTTP server + API (127.0.0.1 only)
+scripts/cli.mjs          terminal mode
+scripts/setup.mjs        setup / environment check
+scripts/screenshots.mjs  README screenshots
+lib/claude.mjs           finds and runs the Claude CLI (headless + terminal sessions)
+lib/models.mjs           leader / sub-agent routing, presets, usage tracking
+lib/texts.mjs            platform SEO rules, languages, prompts
+lib/browser.mjs          Chrome (puppeteer-core): ChatGPT covers, live view, posting
+lib/platform.mjs         clipboard, notifications, ffmpeg (per OS)
+public/                  web UI (vanilla JS, i18n, icons, cover drawing)
+.claude/agents/          sub-agent definitions (rewritten by the panel)
+CLAUDE.md                rules for Claude inside a video session
+jobs/<id>/               files of each job (not committed)
 ```
 
 ---
@@ -334,6 +337,6 @@ jobs/<id>/            her işin dosyaları (git'e girmez)
 
 **[AsanTek Digital](https://asantekdigital.com) & Tugay Özay ASAN**
 
-Kod [MIT](LICENSE) lisanslıdır. "AsanTek Digital" adı ve logosu (`public/assets/`) MIT kapsamında değildir.
+The code is licensed under [MIT](LICENSE). The "AsanTek Digital" name and logo (`public/assets/`) are not covered by the MIT license.
 
 </div>

@@ -242,7 +242,7 @@ const server = http.createServer(async (req, res) => {
         id, title: titleOf(topic), topic, ref: String(inp.ref || '').trim(), notes: String(inp.notes || '').trim(),
         cta: String(inp.cta ?? config().cta ?? '').trim(),
         platforms: pick(inp.platforms, PLATFORMS, ['youtube', 'instagram', 'tiktok']),
-        langs: pick(inp.langs, LANGS, ['tr']), videoLangs: pick(inp.videoLangs, LANGS, ['tr']),
+        langs: pick(inp.langs, LANGS, ['en']), videoLangs: pick(inp.videoLangs, LANGS, ['en']),
         duration: Math.min(65, Math.max(30, Number(inp.duration) || 45)), createdAt: new Date().toISOString(),
       };
       writeJson(path.join(jobDir(id), 'job.json'), job);

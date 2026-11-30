@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// cli.mjs — Paneli arayüzsüz, konsoldan kullan. Sunucu kapalıysa kendisi başlatır.
-//   npm run cli -- yardim
+// cli.mjs — use the panel from the terminal, no UI. Starts the panel server in the background if needed.
+//   npm run cli -- help          (Turkish commands and flags work too: yeni, liste, --diller …)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -13,31 +13,37 @@ if (fs.existsSync(envFile)) for (const l of fs.readFileSync(envFile, 'utf8').spl
   const m = l.match(/^\s*([A-Z_][A-Z0-9_]*)\s*=\s*(.*)\s*$/); if (m && m[2] && !(m[1] in process.env)) process.env[m[1]] = m[2].replace(/^["']|["']$/g, '');
 }
 const BASE = `http://127.0.0.1:${process.env.PORT || 4747}`;
+const UI_URL = BASE.replace('127.0.0.1', 'localhost');
 const tty = process.stdout.isTTY;
 const c = (n, s) => tty ? `\x1b[${n}m${s}\x1b[0m` : s;
 const bold = s => c(1, s), dim = s => c(2, s), green = s => c(32, s), red = s => c(31, s), violet = s => c(35, s), cyan = s => c(36, s);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-// ---------- argümanlar ----------
+// ---------- arguments (English first; Turkish aliases) ----------
+const CMD_ALIAS = { yardim: 'help', yeni: 'new', liste: 'list', durum: 'status', metinler: 'texts', kapak: 'cover', paylas: 'share', modeller: 'models', kullanim: 'usage', arayuz: 'ui', dur: 'stop' };
+const FLAG_ALIAS = { diller: 'langs', 'video-dilleri': 'video-langs', platformlar: 'platforms', sure: 'duration', notlar: 'notes', sablon: 'template', izle: 'watch', dil: 'lang', burada: 'here', zaman: 'at', otomatik: 'auto', izin: 'allow', profil: 'preset', lider: 'leader', yeniden: 'regenerate' };
 const argv = process.argv.slice(2);
-const cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'yardim';
+let cmd = argv[0] && !argv[0].startsWith('-') ? argv.shift() : 'help';
+cmd = CMD_ALIAS[cmd] || cmd;
 const flags = {}, pos = [];
 for (let i = 0; i < argv.length; i++) {
   const a = argv[i];
-  if (a.startsWith('--')) { const [k, v] = a.slice(2).split('='); flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true); }
-  else pos.push(a);
+  if (a.startsWith('--')) {
+    let [k, v] = a.slice(2).split('=');
+    k = FLAG_ALIAS[k] || k;
+    flags[k] = v ?? (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[++i] : true);
+  } else pos.push(a);
 }
 const list = v => (typeof v === 'string' ? v.split(',').map(s => s.trim()).filter(Boolean) : undefined);
 
-// ---------- sunucu ----------
-let child = null;
+// ---------- server ----------
 async function ensureServer() {
   try { await fetch(BASE + '/api/status'); return; } catch {}
-  process.stderr.write(dim(`• panel sunucusu arka planda başlatılıyor (${BASE.replace('127.0.0.1', 'localhost')}; durdurmak: npm run cli -- dur)\n`));
-  child = spawn(process.execPath, [path.join(ROOT, 'server.mjs')], { cwd: ROOT, stdio: 'ignore', env: process.env, detached: true });
+  process.stderr.write(dim(`• starting the panel server in the background (${UI_URL}; stop it with: npm run cli -- stop)\n`));
+  const child = spawn(process.execPath, [path.join(ROOT, 'server.mjs')], { cwd: ROOT, stdio: 'ignore', env: process.env, detached: true });
   child.unref();
   for (let i = 0; i < 40; i++) { await sleep(250); try { await fetch(BASE + '/api/status'); return; } catch {} }
-  throw new Error('Sunucu başlatılamadı. `npm start` ile deneyin.');
+  throw new Error('Could not start the server. Try `npm start`.');
 }
 async function api(p, opt = {}) {
   const r = await fetch(BASE + p, { ...opt, headers: { 'Content-Type': 'application/json' }, body: opt.body ? JSON.stringify(opt.body) : undefined });
@@ -45,189 +51,188 @@ async function api(p, opt = {}) {
   if (!r.ok && r.status !== 202) throw new Error(j.error || r.statusText);
   return j;
 }
-const needId = () => { const id = pos[0] || flags.id; if (!id) throw new Error('İş kimliği gerekli. `liste` ile görebilirsin.'); return id; };
+const needId = () => { const id = pos[0] || flags.id; if (!id) throw new Error('A job id is required. See them with `list`.'); return id; };
 const bar = p => { const n = Math.round((p || 0) / 5); return violet('█'.repeat(n)) + dim('░'.repeat(20 - n)) + ` ${p || 0}%`; };
+async function needChrome(st) {
+  if (st.config.chromeConsent) return;
+  if (!flags.allow) throw new Error('No Chrome access yet. Add --allow once to let the panel use its own separate Chrome profile (permanent; revoke in Settings).');
+  await api('/api/config', { method: 'POST', body: { chromeConsent: true } });
+}
 
-// ---------- komutlar ----------
+// ---------- commands ----------
 const HELP = `
-${bold('🥚 Yumurta Kafa Video Paneli — konsol modu')}
+${bold('🥚 AI Shorts Video Generator — terminal mode')}
 
-${bold('Kullanım')}   npm run cli -- <komut> [seçenekler]     ${dim('(ya da: npx yumurta-panel <komut>)')}
+${bold('Usage')}   npm run cli -- <command> [options]      ${dim('(or after `npm link`: ai-shorts <command>)')}
 
-${bold('Komutlar')}
-  ${cyan('yeni')} "<hikâye/konu>"            Yeni iş aç (metinleri de üretmeye başlar)
-      --ref <url>                   Referans video ya da GitHub reposu (opsiyonel)
-      --diller tr,en                Açıklama dilleri          (varsayılan: tr)
-      --video-dilleri tr            Seslendirme dilleri       (varsayılan: tr)
-      --platformlar youtube,instagram,tiktok,facebook,x,linkedin
-      --sure 45                     30-65 sn
-      --notlar "<metin>"   --cta "<link>"   --sablon (Claude yerine hızlı şablon)
-  ${cyan('liste')}                          Tüm işler
-  ${cyan('durum')} <id> [--izle]            İlerleme; --izle ile canlı takip
-  ${cyan('metinler')} <id> [--sablon] [--dil tr] [--json]
-                                    Açıklama + hashtag üret / yazdır
-  ${cyan('video')} <id> [--burada]          Videoyu Claude ile üret. --burada: bu terminalde çalışır
-  ${cyan('kapak')} <id> --chatgpt ["istem"] ChatGPT ile kapak (panel Chrome'u, izin gerekir)
-  ${cyan('paylas')} <id> --platformlar youtube,x [--dil tr] [--zaman 2026-12-01T20:00] [--otomatik]
-  ${cyan('modeller')} [--profil ekonomik|dengeli|kalite] [--lider opus]
-                                    Lider model ve görev dağılımı
-  ${cyan('kullanim')} [<id>]                Hangi model yüzde kaç, hangi işi yaptı
-  ${cyan('arayuz')}                         Arayüzü tarayıcıda aç
-  ${cyan('dur')}                            Arka plandaki panel sunucusunu durdur
+${bold('Commands')}
+  ${cyan('new')} "<story or topic>"            Create a job (caption generation starts right away)
+      --ref <url>                   Reference video or GitHub repo (optional)
+      --langs en,tr                 Caption languages          (default: en)
+      --video-langs en              Voice-over languages       (default: en)
+      --platforms youtube,instagram,tiktok,facebook,x,linkedin
+      --duration 45                 30–65 s
+      --notes "<text>"   --cta "<link>"   --template (quick template instead of Claude)
+  ${cyan('list')}                           All jobs
+  ${cyan('status')} <id> [--watch]           Progress; --watch follows it live
+  ${cyan('texts')} <id> [--lang en] [--json] [--regenerate] [--template]
+                                    Titles, descriptions, hashtags
+  ${cyan('video')} <id> [--here]             Make the video with Claude. --here runs it in this terminal
+  ${cyan('cover')} <id> --chatgpt ["prompt"] [--allow]
+                                    Cover image with ChatGPT (panel's own Chrome)
+  ${cyan('share')} <id> --platforms youtube,x [--lang en] [--at 2026-12-01T20:00] [--auto] [--allow]
+  ${cyan('models')} [--preset economy|balanced|quality] [--leader opus]
+                                    Leader model and task routing
+  ${cyan('usage')} [<id>]                    Which model was used how much, for what
+  ${cyan('ui')}                             Open the web UI
+  ${cyan('stop')}                           Stop the background panel server
 
-${bold('Örnek')}
-  npm run cli -- yeni "Hz. Yunus ve balık" --diller tr,en,ar --platformlar youtube,tiktok
-  npm run cli -- video 2026-11-30-hz-yunus-ve-balik-1a2b --burada
+${bold('Example')}
+  npm run cli -- new "Jonah and the whale" --langs en,tr,ar --platforms youtube,tiktok
+  npm run cli -- video <id> --here
+
+${dim('Türkçe: yeni, liste, durum, metinler, kapak, paylas, modeller, kullanim, arayuz, dur · --diller, --platformlar, --burada …')}
 `;
+const PRESET = { economy: 'ekonomik', balanced: 'dengeli', quality: 'kalite', ekonomik: 'ekonomik', dengeli: 'dengeli', kalite: 'kalite' };
 
 async function run() {
-  if (['yardim', 'help', '-h', '--help'].includes(cmd)) return console.log(HELP);
-  if (cmd === 'dur' || cmd === 'stop') { await api('/api/shutdown', { method: 'POST', body: {} }).catch(() => {}); return console.log(green('✓ panel sunucusu durduruldu.')); }
+  if (['help', '-h', '--help'].includes(cmd)) return console.log(HELP);
+  if (cmd === 'stop') { await api('/api/shutdown', { method: 'POST', body: {} }).catch(() => {}); return console.log(green('✓ panel server stopped.')); }
   await ensureServer();
   const st = await api('/api/status');
 
   switch (cmd) {
-    case 'yeni': case 'new': {
+    case 'new': {
       const topic = pos.join(' ').trim();
-      if (topic.length < 3) throw new Error('Hikâye / konu zorunlu:  npm run cli -- yeni "konu"');
+      if (topic.length < 3) throw new Error('A story or topic is required:  npm run cli -- new "topic"');
       const job = await api('/api/jobs', { method: 'POST', body: {
-        topic, ref: flags.ref, langs: list(flags.diller || flags.langs), videoLangs: list(flags['video-dilleri'] || flags['video-langs']),
-        platforms: list(flags.platformlar || flags.platforms), duration: flags.sure || flags.duration, notes: flags.notlar || flags.notes, cta: flags.cta } });
-      console.log(green('✓ iş oluşturuldu: ') + bold(job.id));
-      console.log(dim(`  diller: ${job.langs.join(', ')} · video: ${job.videoLangs.join(', ')} · platformlar: ${job.platforms.join(', ')} · ${job.duration} sn`));
-      await api(`/api/jobs/${job.id}/texts`, { method: 'POST', body: { mode: flags.sablon || !st.claude ? 'template' : 'claude' } });
-      console.log(dim(`  metinler üretiliyor… sonraki adım:  npm run cli -- metinler ${job.id}`));
-      console.log(dim(`  video için:                        npm run cli -- video ${job.id} --burada`));
+        topic, ref: flags.ref, langs: list(flags.langs), videoLangs: list(flags['video-langs']),
+        platforms: list(flags.platforms), duration: flags.duration, notes: flags.notes, cta: flags.cta } });
+      console.log(green('✓ job created: ') + bold(job.id));
+      console.log(dim(`  captions: ${job.langs.join(', ')} · voice: ${job.videoLangs.join(', ')} · platforms: ${job.platforms.join(', ')} · ${job.duration} s`));
+      await api(`/api/jobs/${job.id}/texts`, { method: 'POST', body: { mode: flags.template || !st.claude ? 'template' : 'claude' } });
+      console.log(dim(`  captions are being written… next:  npm run cli -- texts ${job.id}`));
+      console.log(dim(`  make the video:                    npm run cli -- video ${job.id} --here`));
       break;
     }
-    case 'liste': case 'list': {
+    case 'list': {
       const jobs = await api('/api/jobs');
-      if (!jobs.length) return console.log(dim('Henüz iş yok.  npm run cli -- yeni "konu"'));
-      for (const j of jobs) console.log(`${bar(j.percent)}  ${bold(j.title)}\n  ${dim(j.id + ' · ' + j.stage + (j.videos ? ` · ${j.videos} video` : ''))}`);
+      if (!jobs.length) return console.log(dim('No jobs yet.  npm run cli -- new "topic"'));
+      for (const j of jobs) console.log(`${bar(j.percent)}  ${bold(j.title)}\n  ${dim(j.id + ' · ' + j.stage + (j.videos ? ` · ${j.videos} video(s)` : ''))}`);
       break;
     }
-    case 'durum': case 'status': {
+    case 'status': {
       const id = needId();
-      do {
+      for (;;) {
         const j = await api('/api/jobs/' + id);
-        if (flags.izle && tty) process.stdout.write('\x1b[2J\x1b[H');
+        if (flags.watch && tty) process.stdout.write('\x1b[2J\x1b[H');
         console.log(bold(j.title));
         console.log(`${bar(j.status.percent)}  ${j.status.stage}  ${dim(j.status.message || '')}`);
         if (j.status.log?.length) console.log(dim(j.status.log.slice(-8).join('\n')));
         for (const v of j.files.videos) console.log(green('🎬 ') + path.join(ROOT, 'jobs', id, v));
         for (const k of j.files.covers) console.log(green('🖼  ') + path.join(ROOT, 'jobs', id, k));
-        if (!flags.izle || j.status.stage === 'bitti' || j.status.stage === 'hata') break;
+        if (!flags.watch || j.status.stage === 'bitti' || j.status.stage === 'hata') break;
         await sleep(3000);
-      } while (true);
+      }
       break;
     }
-    case 'metinler': case 'texts': {
+    case 'texts': {
       const id = needId();
       let j = await api('/api/jobs/' + id);
-      if (flags.sablon || flags.yeniden || !j.texts) {
-        await api(`/api/jobs/${id}/texts`, { method: 'POST', body: { mode: flags.sablon || !st.claude ? 'template' : 'claude' } });
+      if (flags.template || flags.regenerate || !j.texts) {
+        await api(`/api/jobs/${id}/texts`, { method: 'POST', body: { mode: flags.template || !st.claude ? 'template' : 'claude' } });
       }
-      process.stderr.write(dim('• bekleniyor'));
+      process.stderr.write(dim('• waiting'));
       for (let i = 0; i < 400; i++) { j = await api('/api/jobs/' + id); if (j.textRun !== 'running' && j.texts) break; if (j.textRun?.error) break; process.stderr.write(dim('.')); await sleep(2000); }
       process.stderr.write('\n');
-      if (j.textRun?.error) console.error(red('⚠ ' + j.textRun.error) + (j.textRun.login ? dim('\n  Bir kez giriş yap: `claude` komutunu çalıştır, sonra tekrar dene.') : ''));
+      if (j.textRun?.error) console.error(red('⚠ ' + j.textRun.error) + (j.textRun.login ? dim('\n  Sign in once: run `claude`, then try again.') : ''));
       if (!j.texts) break;
       if (flags.json) return console.log(JSON.stringify(j.texts, null, 2));
       for (const [lang, tx] of Object.entries(j.texts.texts)) {
-        if (flags.dil && flags.dil !== lang) continue;
-        console.log('\n' + violet(bold(`━━ ${st.langs[lang] || lang} ━━`)) + dim(`  kapak yazısı: ${tx.coverText || ''}`));
+        if (typeof flags.lang === 'string' && flags.lang !== lang) continue;
+        console.log('\n' + violet(bold(`━━ ${st.langs[lang] || lang} ━━`)) + dim(`  cover text: ${tx.coverText || ''}`));
         for (const p of j.platforms) {
           const e = tx[p]; if (!e) continue;
           console.log('\n' + bold(st.platforms[p]) + (e.title ? `\n${cyan(e.title)}` : ''));
           console.log(e.description);
         }
       }
-      if (j.texts.template) console.log(dim('\n(şablon metin — Claude ile üretmek için: --yeniden)'));
+      if (j.texts.template) console.log(dim('\n(template text — generate with Claude: --regenerate)'));
       break;
     }
     case 'video': {
       const id = needId();
-      if (!flags.burada) {
+      if (!flags.here) {
         const r = await api(`/api/jobs/${id}/video`, { method: 'POST', body: {} });
-        console.log(green('✓ Claude yeni bir terminal penceresinde başlatıldı.'));
-        if (r.manual) console.log('Terminal açılamadı, şunu çalıştır:\n  ' + r.command);
-        console.log(dim(`  takip:  npm run cli -- durum ${id} --izle`));
+        console.log(green('✓ Claude started in a new terminal window.'));
+        if (r.manual) console.log('Could not open a terminal; run this yourself:\n  ' + r.command);
+        console.log(dim(`  follow:  npm run cli -- status ${id} --watch`));
         break;
       }
       const r = await api(`/api/jobs/${id}/video`, { method: 'POST', body: { launch: false } });
-      const bin = findClaude(); if (!bin) throw new Error('Claude Code CLI bulunamadı.');
+      const bin = findClaude(); if (!bin) throw new Error('Claude Code CLI not found.');
       const args = ['--model', r.model, '--session-id', r.sessionId, ...r.addDirs.flatMap(d => ['--add-dir', d]), r.prompt];
-      console.log(green(`✓ Claude başlıyor (lider: ${r.model}). Çıkmak için Ctrl+C.`));
+      console.log(green(`✓ starting Claude (leader: ${r.model}). Ctrl+C to quit.`));
       const p = spawn(bin, args, { cwd: r.cwd, stdio: 'inherit', env: cleanEnv() });
       await new Promise(res => p.on('close', res));
       break;
     }
-    case 'kapak': case 'cover': {
+    case 'cover': {
       const id = needId();
-      if (!st.config.chromeConsent) {
-        if (!flags.izin) throw new Error('Chrome erişim izni yok. Panelin ayrı Chrome profilini kullanmasına izin vermek için --izin ekle (bir kez, kalıcı).');
-        await api('/api/config', { method: 'POST', body: { chromeConsent: true } });
-      }
+      await needChrome(st);
       const j = await api('/api/jobs/' + id);
       const prompt = typeof flags.chatgpt === 'string' ? flags.chatgpt : j.texts?.coverPrompt;
-      if (!prompt) throw new Error('İstem yok: önce `metinler` çalıştır ya da --chatgpt "istem" ver.');
+      if (!prompt) throw new Error('No prompt: run `texts` first or pass --chatgpt "prompt".');
       const before = j.files.covers.length;
       await api(`/api/jobs/${id}/chatgpt`, { method: 'POST', body: { prompt } });
-      console.log(green('✓ ChatGPT açıldı') + dim(' (giriş yapılmamışsa açılan Chrome penceresinde bir kez giriş yap). Bekleniyor…'));
+      console.log(green('✓ ChatGPT opened') + dim(' (if not signed in, sign in once in the Chrome window that opened). Waiting…'));
       for (let i = 0; i < 300; i++) {
         await sleep(3000); const k = await api('/api/jobs/' + id);
         if (k.files.covers.length > before) { console.log(green('🖼  ') + path.join(ROOT, 'jobs', id, k.files.covers[0])); break; }
       }
       break;
     }
-    case 'paylas': case 'share': {
+    case 'share': {
       const id = needId();
-      if (!st.config.chromeConsent) {
-        if (!flags.izin) throw new Error('Chrome erişim izni yok. --izin ekle (bir kez, kalıcı).');
-        await api('/api/config', { method: 'POST', body: { chromeConsent: true } });
-      }
+      await needChrome(st);
       const j = await api('/api/jobs/' + id);
-      const platforms = list(flags.platformlar || flags.platforms) || j.platforms;
-      const lang = flags.dil || j.langs[0];
-      const body = { platforms, lang, auto: !!flags.otomatik, mode: flags.zaman ? 'schedule' : 'now', at: flags.zaman ? new Date(flags.zaman).toISOString() : undefined };
-      await api(`/api/jobs/${id}/share`, { method: 'POST', body });
-      console.log(flags.zaman ? green(`✓ planlandı: ${new Date(flags.zaman).toLocaleString('tr-TR')} — o saatte panel açık olmalı.`)
-                              : green('✓ Chrome\'da sekmeler açılıyor: ') + platforms.join(', ') + dim(flags.otomatik ? '' : '\n  Son "Paylaş" tıklaması sende.'));
+      const platforms = list(flags.platforms) || j.platforms;
+      const lang = typeof flags.lang === 'string' ? flags.lang : j.langs[0];
+      const at = typeof flags.at === 'string' ? new Date(flags.at) : null;
+      await api(`/api/jobs/${id}/share`, { method: 'POST', body: { platforms, lang, auto: !!flags.auto, mode: at ? 'schedule' : 'now', at: at?.toISOString() } });
+      console.log(at ? green(`✓ scheduled for ${at.toLocaleString()} — the panel must be running then.`)
+                     : green('✓ opening tabs in Chrome: ') + platforms.join(', ') + dim(flags.auto ? '' : '\n  The final "Post" click is yours.'));
       break;
     }
-    case 'modeller': case 'models': {
+    case 'models': {
       const patch = {};
-      if (flags.profil) patch.preset = flags.profil;
-      if (flags.lider) Object.assign(patch, { leaderModel: flags.lider, preset: 'ozel' });
+      if (flags.preset) patch.preset = PRESET[flags.preset] || flags.preset;
+      if (flags.leader) Object.assign(patch, { leaderModel: flags.leader, preset: 'ozel' });
       if (Object.keys(patch).length) await api('/api/config', { method: 'POST', body: patch });
       const s = await api('/api/status');
-      console.log(bold('Profil: ') + (s.config.preset || '—') + '   ' + bold('Lider: ') + violet(s.config.leaderModel));
-      for (const r of s.models.tasks) console.log(`  ${(r.isLeader ? '👑 lider' : r.agent).padEnd(14)} ${cyan(r.model.padEnd(18))} ${dim(r.tr)}`);
-      console.log(dim('\nModeller: ' + s.models.choices.map(m => m.id).join(', ')));
+      const names = { ekonomik: 'economy', dengeli: 'balanced', kalite: 'quality', ozel: 'custom' };
+      console.log(bold('Preset: ') + (names[s.config.preset] || s.config.preset || '—') + '   ' + bold('Leader: ') + violet(s.config.leaderModel));
+      for (const r of s.models.tasks) console.log(`  ${(r.isLeader ? '👑 leader' : r.agent).padEnd(14)} ${cyan(r.model.padEnd(18))} ${dim(r.en)}`);
+      console.log(dim('\nModels: ' + s.models.choices.map(m => m.id).join(', ')));
       break;
     }
-    case 'kullanim': case 'usage': {
+    case 'usage': {
       const u = pos[0] ? await api(`/api/jobs/${pos[0]}/usage`) : await api('/api/usage');
-      if (!u.models.length) return console.log(dim('Henüz kullanım yok.'));
+      if (!u.models.length) return console.log(dim('No usage yet.'));
       const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k' : String(n);
       for (const r of u.models) {
-        console.log(`${bold(r.model.padEnd(20))} ${violet('█'.repeat(Math.max(1, Math.round(r.pct / 4))))} ${r.pct}%  ${dim(`giriş ${fmt(r.input + r.cacheWrite)} · çıkış ${fmt(r.output)}`)}`);
+        console.log(`${bold(r.model.padEnd(20))} ${violet('█'.repeat(Math.max(1, Math.round(r.pct / 4))))} ${r.pct}%  ${dim(`in ${fmt(r.input + r.cacheWrite)} · out ${fmt(r.output)}`)}`);
         console.log(dim('   ' + Object.keys(r.tasks).join(', ')));
       }
       break;
     }
-    case 'arayuz': case 'ui': {
+    case 'ui': {
       const opener = process.platform === 'darwin' ? 'open' : process.platform === 'win32' ? 'explorer' : 'xdg-open';
-      spawn(opener, [BASE.replace('127.0.0.1', 'localhost')], { stdio: 'ignore', detached: true }).unref();
-      console.log(green('✓ ') + BASE.replace('127.0.0.1', 'localhost'));
+      spawn(opener, [UI_URL], { stdio: 'ignore', detached: true }).unref();
+      console.log(green('✓ ') + UI_URL);
       break;
     }
-    case 'dur': case 'stop': {
-      await api('/api/shutdown', { method: 'POST', body: {} }).catch(() => {});
-      console.log(green('✓ panel sunucusu durduruldu.'));
-      break;
-    }
-    default: console.log(red(`Bilinmeyen komut: ${cmd}`) + '\n' + HELP); process.exitCode = 1;
+    default: console.log(red(`Unknown command: ${cmd}`) + '\n' + HELP); process.exitCode = 1;
   }
 }
 

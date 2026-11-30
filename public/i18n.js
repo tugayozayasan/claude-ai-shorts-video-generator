@@ -1,5 +1,5 @@
 // Arayüz dilleri. Eksik anahtar → EN → TR.
-export const UI_LANGS = { tr: 'Türkçe', en: 'English', ar: 'العربية', de: 'Deutsch', fr: 'Français', es: 'Español', id: 'Indonesia' };
+export const UI_LANGS = { en: 'English', tr: 'Türkçe', ar: 'العربية', de: 'Deutsch', fr: 'Français', es: 'Español', id: 'Indonesia' };
 export const RTL = new Set(['ar']);
 
 const S = {
@@ -160,10 +160,10 @@ const S = {
   },
 };
 
-let cur = localStorage.getItem('uiLang') || (navigator.language || 'tr').slice(0, 2);
-if (!S[cur]) cur = 'tr';
+let cur = localStorage.getItem('uiLang') || (navigator.language || 'en').slice(0, 2);
+if (!S[cur]) cur = 'en';   // birincil dil: İngilizce
 export const getLang = () => cur;
-export function setLang(l) { cur = S[l] ? l : 'tr'; localStorage.setItem('uiLang', cur); }
+export function setLang(l) { cur = S[l] ? l : 'en'; localStorage.setItem('uiLang', cur); }
 export function t(key) {
   const get = (o, k) => k.split('.').reduce((a, b) => a?.[b], o);
   return get(S[cur], key) ?? get(S.en, key) ?? get(S.tr, key) ?? key;

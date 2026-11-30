@@ -107,7 +107,7 @@ const HERO_ART = `<div class="hero-art"><span class="ring"></span><span class="o
 // ---------------- yeni video ----------------
 function renderNew() {
   S.job = null; setNav('new');
-  const s = S.status, f = S.form ||= { mode: 'topic', topic: '', ref: '', platforms: ['youtube', 'instagram', 'tiktok'], langs: ['tr', 'en'], videoLangs: ['tr'], duration: 45, notes: '', cta: s.config.cta || '' };
+  const s = S.status, f = S.form ||= { mode: 'topic', topic: '', ref: '', platforms: ['youtube', 'instagram', 'tiktok'], langs: getLang() === 'en' ? ['en', 'tr'] : [getLang(), 'en'].filter((v, i, a) => a.indexOf(v) === i), videoLangs: [getLang()], duration: 45, notes: '', cta: s.config.cta || '' };
   const modes = [['topic', 'wand', t('modeTopic')], ['link', 'link', t('modeLink')], ['repo', 'github', t('modeRepo')]];
   const plats = Object.fromEntries(Object.entries(s.platforms).map(([k, v]) => [k, `${pi(k)} ${esc(v)}`]));
   main(`
@@ -463,7 +463,7 @@ async function renderModelsPage() {
       </div>
       <h3 style="margin-top:8px">${esc(t('routingTitle'))}</h3>
       <div style="overflow-x:auto"><table class="mtable"><thead><tr><th>${esc(t('task'))}</th><th>${esc(t('agent'))}</th><th>${esc(t('model'))}</th><th>${esc(t('modelUse'))}</th></tr></thead><tbody>
-      ${st.models.tasks.map(r => { const c = st.models.choices.find(x => x.id === r.model); return `<tr><td>${esc(getLang() === 'tr' ? r.tr : r.en)}</td><td class="small muted">${r.isLeader ? '👑 ' + esc(t('leader')) : `<code>${esc(r.agent)}</code>`}</td>
+      ${st.models.tasks.map(r => { const c = st.models.choices.find(x => x.id === r.model); return `<tr><td>${esc(getLang() === 'tr' || getLang() === 'az' ? r.tr : r.en)}</td><td class="small muted">${r.isLeader ? '👑 ' + esc(t('leader')) : `<code>${esc(r.agent)}</code>`}</td>
         <td>${r.isLeader ? mtag(r.model) : `<select data-route="${r.key}">${modelOptions(r.model, true)}</select>`}</td><td class="small muted">${c ? esc(c.use) : ''}</td></tr>`; }).join('')}
       </tbody></table></div>
     </div></section>

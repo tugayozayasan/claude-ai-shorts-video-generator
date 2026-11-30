@@ -1,9 +1,9 @@
 {
-  "name": "yumurta-kafa-video-panel",
+  "name": "claude-ai-shorts-video-generator",
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Claude ile çalışan yerel video üretim paneli: yumurta kafa stili Shorts, çok dilli SEO metinleri, kapak, ChatGPT ve planlı paylaşım. AsanTek Digital & Tugay Özay ASAN.",
+  "description": "AI Shorts video generator powered by Claude: egg-head style YouTube Shorts, Instagram Reels and TikTok videos with multilingual SEO captions, hashtags, cover images, ChatGPT covers and scheduled posting. Web UI + CLI. By AsanTek Digital.",
   "scripts": {
     "start": "node server.mjs",
     "setup": "node scripts/setup.mjs",
@@ -20,6 +20,22 @@
   "license": "MIT",
   "author": "AsanTek Digital & Tugay Özay ASAN (https://asantekdigital.com)",
   "bin": {
-    "yumurta-panel": "scripts/cli.mjs"
-  }
+    "ai-shorts": "scripts/cli.mjs"
+  },
+  "keywords": [
+    "ai-video-generator",
+    "youtube-shorts",
+    "instagram-reels",
+    "tiktok",
+    "claude",
+    "claude-code",
+    "anthropic",
+    "seo",
+    "hashtag-generator",
+    "social-media-automation",
+    "video-automation",
+    "multilingual",
+    "chatgpt",
+    "cli"
+  ]
 }
