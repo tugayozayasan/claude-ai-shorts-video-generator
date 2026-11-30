@@ -1,0 +1,33 @@
+{
+  "name": {
+    "en": "3D Cartoon",
+    "tr": "3B karikatür"
+  },
+  "description": {
+    "en": "Real rigged 3D cartoon people: white deadpan heads, pear bodies, noodle limbs, lit 3D sets (office, home, train), a darker cinematic grade and word-by-word captions. 9:16.",
+    "tr": "Gerçek riglenmiş 3B karikatür insanlar: beyaz ifadesiz kafalar, armut gövdeler, makarna kollar, ışıklı 3B setler (ofis, ev, tren), koyu sinematik renk ve kelime kelime altyazı. 9:16."
+  },
+  "skill": "blok-stili",
+  "repo": "https://github.com/thuann-vn/claude-3d-animated-shorts.git",
+  "postInstall": "bash scripts/fetch-assets.sh",
+  "format": "9:16",
+  "duration": [
+    30,
+    65
+  ],
+  "order": 3,
+  "preview": {
+    "image": "poster.jpg"
+  },
+  "tags": [
+    "3D",
+    "rigged",
+    "explainer"
+  ],
+  "prompt": "Read SKILL.md first and follow its story formula (odd act → mockery → disaster → science + analogy → loop), pipeline and QA.",
+  "id": "blok",
+  "requires": [
+    "engine/node_modules",
+    "engine/assets/rigs/Xbot.glb"
+  ]
+}

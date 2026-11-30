@@ -1,0 +1,33 @@
+{
+  "name": {
+    "en": "Silhouette",
+    "tr": "Silüet"
+  },
+  "description": {
+    "en": "Cinematic 'What If' films: black stickman silhouettes with a warm rim light, flat painted sets, strong depth of field, a closing letterbox and a glowing title card. 16:9.",
+    "tr": "Sinematik 'Ya … olsaydı?' filmleri: sıcak kenar ışıklı siyah çöp adam silüetleri, düz boyalı setler, güçlü alan derinliği, kapanan sinema bantları ve parlayan başlık kartı. 16:9."
+  },
+  "skill": "siluet-stili",
+  "repo": "https://github.com/kodlaciz/siluet-stili.git",
+  "format": "16:9",
+  "duration": [
+    30,
+    65
+  ],
+  "order": 2,
+  "preview": {
+    "image": "poster.jpg",
+    "video": "skill:ornek/uykusuz.mp4"
+  },
+  "tags": [
+    "2.5D",
+    "stickman",
+    "what-if",
+    "cinematic"
+  ],
+  "prompt": "This is a 16:9 (1920x1080, 24 fps) 'What If' film. Read SKILL.md and STIL_KITABI.md first; build the story like stories/uykusuz; contact sheet before every render; follow the 'Rules learned the hard way'. On macOS/Linux pick an installed font with Turkish letters.",
+  "id": "siluet",
+  "requires": [
+    "engine/node_modules"
+  ]
+}

@@ -106,6 +106,7 @@ const HERO_ART = `<div class="hero-art"><span class="ring"></span><span class="o
 
 // ---------------- stiller ----------------
 const L = o => (o && (o[getLang()] || o.en || o.tr)) || '';
+const fmtLabel = id => (S.styles.find(s => s.id === id)?.format === '16:9') ? t('fmtH') : t('fmtV');
 function styleCards(sel) {
   return S.styles.map(st => `<div class="style-card ${st.id === sel ? 'on' : ''}" data-style="${esc(st.id)}" role="button" tabindex="0">
       <div class="thumb">${st.hasImage ? `<img src="/api/styles/${st.id}/poster" alt="" loading="lazy">` : `<div class="noimg">${icon('image')}</div>`}
@@ -118,12 +119,14 @@ function bindStyleCards(f) {
   $$('[data-style]').forEach(c => c.onclick = e => {
     if (e.target.closest('[data-play]')) return;
     f.style = c.dataset.style; $('#styleGrid').innerHTML = styleCards(f.style); paint($('#styleGrid')); bindStyleCards(f);
+    if ($('#fmtVal')) $('#fmtVal').textContent = fmtLabel(f.style);
   });
   $$('[data-play]').forEach(b => b.onclick = e => { e.stopPropagation(); const st = S.styles.find(x => x.id === b.dataset.play); openVideo(`/api/styles/${st.id}/video`, L(st.name)); });
   $('#addStyle') && ($('#addStyle').onclick = () => openStyleDialog(f));
 }
 function openVideo(src, title) {
-  const d = $('#videoDlg'); $('#videoTitle').textContent = title; const v = $('#videoEl'); v.src = src;
+  const d = $('#videoDlg'); $('#videoTitle').textContent = title; const v = $('#videoEl');
+  d.classList.remove('wide'); v.onloadedmetadata = () => d.classList.toggle('wide', v.videoWidth > v.videoHeight); v.src = src;
   d.onclose = () => { v.pause(); v.removeAttribute('src'); v.load(); };
   d.showModal(); v.play().catch(() => {});
 }
@@ -237,7 +240,7 @@ function renderNew() {
         <div class="b">
           <div class="selects">
             ${singleSel('duration', 'clock', t('duration'), DUR.map(d => [d, `${d} ${t('sec')}`]), f.duration)}
-            <div class="sel"><button type="button" disabled style="cursor:default">${icon('phone')}<span class="lbl"><small>${esc(t('fmt'))}</small><b>${esc(t('fmtV'))}</b></span></button></div>
+            <div class="sel"><button type="button" disabled style="cursor:default">${icon('phone')}<span class="lbl"><small>${esc(t('fmt'))}</small><b id="fmtVal">${esc(fmtLabel(f.style))}</b></span></button></div>
             ${multiSel('videoLangs', 'mic', t('videoLangsShort'), s.langs, f.videoLangs, { search: true })}
             ${multiSel('langs', 'globe', t('textLangsShort'), s.langs, f.langs, { search: true })}
             ${multiSel('platforms', 'share', t('platformsShort'), plats, f.platforms)}
@@ -302,7 +305,7 @@ async function openJob(id, tab) {
   if (!S.job || S.job.id !== id) {
     S.job = await api('/api/jobs/' + id);
     S.dirtyTexts = false; S.textLang = S.job.langs[0]; S.shareLang = null;
-    S.cover = { ...S.cover, bg: null, bgName: '', text: S.job.texts?.texts?.[S.textLang]?.coverText || S.job.title };
+    S.cover = { ...S.cover, bg: null, bgName: '', fmt: S.job.format === '16:9' ? 'h' : 'v', text: S.job.texts?.texts?.[S.textLang]?.coverText || S.job.title };
   }
   S.tab = tab || 'texts';
   setNav('projects');

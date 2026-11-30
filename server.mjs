@@ -141,7 +141,7 @@ ${style?.prompt ? `Stil notu: ${style.prompt}\n` : ''}
 Konu / hikâye: ${job.topic}
 ${job.ref ? `Referans kaynak: ${job.ref}\n- GitHub reposu ise klonla, stil ve kurallarını analiz et; video linki ise indir, kare ve ses analizi yap (yalnızca ÇALIŞMA malzemesi: yeniden yükleme, adını anma).` : 'Referans kaynak yok: skill\'in kendi stilini kullan.'}
 Video dilleri: ${job.videoLangs.map(l => `${l} (${LANGS[l]})`).join(', ')} — her dil için ayrı seslendirme + altyazı, aynı story.js (dil başına bir mp4).
-Hedef süre: ${job.duration} sn. Ek notlar: ${job.notes || '—'}
+Format: ${job.format || style?.format || '9:16'} (${(job.format || style?.format) === '16:9' ? '1920x1080 yatay' : '1080x1920 dikey'}). Hedef süre: ${job.duration} sn. Ek notlar: ${job.notes || '—'}
 ${cfg.houseRules ? `\nKULLANICININ SABİT KURALLARI:\n${cfg.houseRules}\n` : ''}
 ${leaderInstructions(cfg)}
 
@@ -278,6 +278,7 @@ const server = http.createServer(async (req, res) => {
         langs: pick(inp.langs, LANGS, ['en']), videoLangs: pick(inp.videoLangs, LANGS, ['en']),
         duration: Math.min(65, Math.max(30, Number(inp.duration) || 45)), createdAt: new Date().toISOString(),
         style: getStyle(String(inp.style || ''), skillOverride()) ? String(inp.style) : 'yumurta-kafa',
+        format: (getStyle(String(inp.style || ''), skillOverride()) || {}).format || '9:16',
       };
       writeJson(path.join(jobDir(id), 'job.json'), job);
       fs.mkdirSync(path.join(jobDir(id), 'out'), { recursive: true });
