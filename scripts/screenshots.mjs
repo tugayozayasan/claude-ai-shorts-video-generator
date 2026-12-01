@@ -30,6 +30,7 @@ async function shot(dir, name, { theme = 'dark', hash = 'new', lang, before } = 
     document.querySelectorAll('.setup-item code').forEach(c => c.remove());                // local paths
     document.querySelectorAll('.setup-item p').forEach(p => { p.textContent = p.textContent.replace(/\s·\s*$/, ''); });
     const dot = document.querySelector('#setupDot'); if (dot) dot.hidden = true;
+    document.querySelectorAll('#jobList li').forEach(li => { if (!/Jonah|Yunus/.test(li.textContent)) li.remove(); });   // only the demo job
   });
   fs.mkdirSync(path.join(OUT, dir), { recursive: true });
   await page.screenshot({ path: path.join(OUT, dir, name + '.jpg'), type: 'jpeg', quality: 86 });
