@@ -398,6 +398,6 @@ macOS, Linux ve Windows. Video oturumu macOS'ta Terminal'de, Linux'ta bulunan il
 
 **[AsanTek Digital](https://asantekdigital.com) & Tugay Özay ASAN**
 
-Kod [MIT](LICENSE) lisanslıdır. "AsanTek Digital" adı ve logosu (`public/assets/`) MIT lisansının kapsamında değildir.
+Kod [MIT](LICENSE) lisanslıdır. Ad ve logo için [TRADEMARK.md](TRADEMARK.md), katkı için [CONTRIBUTING.md](CONTRIBUTING.md) dosyasına bakın.
 
 </div>

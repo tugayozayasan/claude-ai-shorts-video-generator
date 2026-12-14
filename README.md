@@ -435,6 +435,6 @@ jobs/<id>/               files of each job (not committed)
 
 **[AsanTek Digital](https://asantekdigital.com) & Tugay Özay ASAN**
 
-The code is licensed under [MIT](LICENSE). The "AsanTek Digital" name and logo (`public/assets/`) are not covered by the MIT license.
+The code is licensed under [MIT](LICENSE). See [TRADEMARK.md](TRADEMARK.md) for the name and logo, and [CONTRIBUTING.md](CONTRIBUTING.md) to help out.
 
 </div>
