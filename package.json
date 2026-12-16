@@ -5,6 +5,7 @@
   "type": "module",
   "description": "AI Shorts video generator powered by Claude: egg-head style YouTube Shorts, Instagram Reels and TikTok videos with multilingual SEO captions, hashtags, cover images, ChatGPT covers and scheduled posting. Web UI + CLI. By AsanTek Digital.",
   "scripts": {
+    "test": "node --test",
     "start": "node server.mjs",
     "setup": "node scripts/setup.mjs",
     "check": "node scripts/setup.mjs --check",
